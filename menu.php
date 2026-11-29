@@ -1,0 +1,22 @@
+<nav class="site-nav" aria-label="Main">
+  <ul id="navigation" class="slimmenu">
+    <li><a href="index.php">Home</a></li>
+    <li><a href="index.php#how">Explore</a>
+      <ul>
+        <li><a href="index.php#queue">Sample queue</a></li>
+        <li><a href="index.php#how">How it works</a></li>
+      </ul>
+    </li>
+    <li><a href="contact.php">Contact</a></li>
+    <li><a href="login.php">Log in</a></li>
+    <li><a href="content.php">Members only</a></li>
+    <?php if (!empty($_SESSION['LoggedIn'])): ?>
+      <li><a href="titles_all.php">Titles</a>
+        <ul>
+          <li><a href="add_title.php">Add a title</a></li>
+          <li><a href="titles_all.php">All titles</a></li>
+        </ul>
+      </li>
+    <?php endif; ?>
+  </ul>
+</nav>

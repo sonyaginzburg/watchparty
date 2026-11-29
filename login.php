@@ -1,0 +1,19 @@
+<?php include 'header.php'; ?>
+<section class="page">
+  <div class="wrap narrow">
+    <h1>Log in</h1>
+    <p>Log in to see the members-only page.</p>
+
+    <form action="login_response.php" method="post" class="form">
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" required autofocus
+             value="<?php echo htmlspecialchars($_COOKIE['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required>
+
+      <input class="btn" type="submit" value="Log in">
+    </form>
+  </div>
+</section>
+<?php include 'footer.php'; ?>

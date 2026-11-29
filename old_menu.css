@@ -1,0 +1,17 @@
+/* The menu CSS used before slimmenu (saved for the assignment). Not linked from any page. */
+/* Menu: a row of links that wraps on narrow screens. */
+.site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem; }
+.site-nav a:not(.btn) {
+  display: block; padding: .5rem .75rem; color: var(--ink); text-decoration: none; font-weight: 600;
+  border-radius: 6px;
+  transition: background-color .15s, color .15s;
+}
+/* Mouse-over: both background and foreground change on every menu item. */
+.site-nav a:not(.btn):hover,
+.site-nav .btn:hover,
+.site-nav .btn-ghost:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--butter);
+}
+.site-nav a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--butter); }

@@ -1,0 +1,44 @@
+-- WatchParty sample data (Assignment 3). Run ONCE, after the tables exist and are empty.
+USE watchparty;
+
+-- Same three people as the AuthorizedUsers login table. Passwords here are hashed.
+-- (maya / watchparty123, jordan / movienight, sam / popcorn42)
+INSERT INTO users (user_id, username, email, password_hash, role) VALUES
+(1, 'maya',   'maya@example.com',   '$2y$10$gJZB7rfkrQz1eGg2boh/wuSfGIq9zLkwQL/60GKs6bz/Dz59elOFu', 'admin'),
+(2, 'jordan', 'jordan@example.com', '$2y$10$mmp0i4DymS3QRZzHzn7bkuMnhhtJ/Fth6TOnHO8eaJuNYndVtEl6G', 'user'),
+(3, 'sam',    'sam@example.com',    '$2y$10$OWLZWm/I6HSk71br1HIUIePs.aDkNjpYVkkkET2IoXHF984t58OGi', 'user');
+
+INSERT INTO genres (genre_id, name) VALUES
+(1, 'Action'), (2, 'Animation'), (3, 'Comedy'), (4, 'Documentary'), (5, 'Drama'),
+(6, 'Horror'), (7, 'Mystery'), (8, 'Romance'), (9, 'Sci-Fi'), (10, 'Thriller');
+
+INSERT INTO streaming_services (service_id, name) VALUES
+(1, 'Netflix'), (2, 'Max'), (3, 'Hulu'), (4, 'Disney+'),
+(5, 'Prime Video'), (6, 'Apple TV+'), (7, 'Paramount+'), (8, 'Peacock');
+
+-- Two groups. Maya is only in the first one, so she sees one group in the form;
+-- jordan and sam are in both.
+INSERT INTO watch_groups (group_id, name, join_code, owner_id) VALUES
+(1, 'Friday Movie Night', 'FRIDAY24', 1),
+(2, 'Apartment 4B',       'APT4BFUN', 2);
+
+INSERT INTO group_members (group_id, user_id, role) VALUES
+(1, 1, 'owner'), (1, 2, 'member'), (1, 3, 'member'),
+(2, 2, 'owner'), (2, 3, 'member');
+
+-- Sample catalog titles (typed-in style: no TMDB id yet).
+INSERT INTO titles (title_id, tmdb_id, media_type, name, release_year, overview, poster_path, genre_id) VALUES
+(1, NULL, 'movie', 'Parasite', 2019, 'A poor family schemes its way into the lives of a wealthy household.', NULL, 10),
+(2, NULL, 'movie', 'Everything Everywhere All at Once', 2022, 'A laundromat owner is pulled into a chaotic multiverse adventure.', NULL, 9),
+(3, NULL, 'show',  'Severance', 2022, 'Office workers have their work and home memories surgically separated.', NULL, 10);
+
+INSERT INTO title_services (title_id, service_id) VALUES
+(1, 2), (1, 3), (2, 5), (3, 6);
+
+-- Entries on the groups' lists. Severance is on both lists, which shows
+-- that one catalog title can be shared by several groups.
+INSERT INTO group_titles (group_title_id, group_id, title_id, added_by, reason, status, added_at) VALUES
+(1, 1, 1, 1, 'Everyone says it is incredible and none of us have seen it.', 'queued', '2026-11-01 19:00:00'),
+(2, 1, 2, 2, 'Perfect for a night when we want something wild.',            'queued', '2026-11-01 19:10:00'),
+(3, 1, 3, 3, 'Slow burn, but we can binge two episodes.',                   'queued', '2026-11-02 12:00:00'),
+(4, 2, 3, 2, 'Roommate night pick.',                                        'queued', '2026-11-05 17:00:00');
