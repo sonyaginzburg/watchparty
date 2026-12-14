@@ -13,26 +13,34 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $username = trim($_POST['username'] ?? '');
 $password = $_POST['password'] ?? '';
 
-// Ask the database for a row that matches BOTH the username and the password.
-// The ? placeholders keep what the person typed separate from the SQL, so nobody can inject SQL.
-$stmt = $pdo->prepare('SELECT username FROM AuthorizedUsers WHERE username = ? AND password = ?');
-$stmt->execute([$username, $password]);
-$rows = $stmt->fetchAll();
+// A real-looking hash that matches no password. It is used when the username does not exist,
+// so a wrong username takes about as long to reject as a wrong password.
+const DUMMY_HASH = '$2y$10$utA5YBYWvzNrgS5OmncK1OuYaT6U4jmLE6tOrlGqB/3bzBXeuFlVy';
 
-// Exactly one matching row means a valid login. Zero rows means wrong username or password.
-$isValid = (count($rows) === 1);
+// Find the person by username only. The password is NOT part of the query any more:
+// the database stores a hash, and PHP checks the typed password against it.
+$stmt = $pdo->prepare('SELECT user_id, username, password_hash FROM users WHERE username = ?');
+$stmt->execute([$username]);
+$user = $stmt->fetch();
+
+$hash    = $user ? $user['password_hash'] : DUMMY_HASH;
+$isValid = password_verify($password, $hash) && $user !== false;
 
 if ($isValid) {
-    session_regenerate_id(true);
+    session_regenerate_id(true);               // new session ID after login (stops session fixation)
     $_SESSION['LoggedIn'] = true;
-    $username = $rows[0]['username'];   // use the spelling stored in the database
-    // NEW for Assignment : find this person in the users table, so the site knows who they are.
-    $who = $pdo->prepare('SELECT user_id FROM users WHERE username = ?');
-    $who->execute([$username]);
-    $_SESSION['user_id']  = (int) $who->fetchColumn();   // 0 if not found
-    $_SESSION['username'] = $username;
-    // Remember the username in a cookie for 30 days, for every page on the site ('/').
-    setcookie('username', $username, time() + 60 * 60 * 24 * 30, '/');
+    $_SESSION['user_id']  = (int) $user['user_id'];
+    $_SESSION['username'] = $user['username']; // use the spelling stored in the database
+    $username = $user['username'];
+
+    // Remember the username for 30 days, for every page ('/'). It only pre-fills the login form.
+    // httponly = JavaScript cannot read it; samesite = not sent along with requests from other sites.
+    setcookie('username', $username, [
+        'expires'  => time() + 60 * 60 * 24 * 30,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
 } else {
     $_SESSION['LoggedIn'] = false;
 }

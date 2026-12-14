@@ -15,7 +15,7 @@ include 'header.php';
 <section class="page">
   <div class="wrap narrow">
     <?php if ($loggedIn): ?>
-      <h1>Hello, <?php echo htmlspecialchars($_COOKIE['username'] ?? 'friend', ENT_QUOTES, 'UTF-8'); ?>!</h1>
+      <h1>Hello, <?php echo htmlspecialchars($_SESSION['username'] ?? 'friend', ENT_QUOTES, 'UTF-8'); ?>!</h1>
       <p>This page is only for logged-in members. Your group's private watchlist will live here.</p>
     <?php else: ?>
       <h1>Members only</h1>
