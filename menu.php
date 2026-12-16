@@ -19,6 +19,7 @@
       <li><a href="logout.php">Log out (<?php echo htmlspecialchars($_SESSION['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>)</a></li>
     <?php else: ?>
       <li><a href="login.php">Log in</a></li>
+      <li><a href="register.php">Register</a></li>
       <li><a href="content.php">Members only</a></li>
     <?php endif; ?>
   </ul>

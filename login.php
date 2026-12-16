@@ -7,6 +7,10 @@
       <div class="notice notice-success" role="status"><p>You have been logged out.</p></div>
     <?php endif; ?>
 
+    <?php if (isset($_GET['registered'])): ?>
+      <div class="notice notice-success" role="status"><p>Account created. You can log in now.</p></div>
+    <?php endif; ?>
+
     <?php if (!empty($_SESSION['LoggedIn'])): ?>
       <p>You are already logged in as <strong><?php echo htmlspecialchars($_SESSION['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>.
          <a href="content.php">Members-only page</a> or <a href="logout.php">log out</a>.</p>
@@ -23,6 +27,7 @@
 
         <input class="btn" type="submit" value="Log in">
       </form>
+      <p>New here? <a href="register.php">Create an account</a>.</p>
     <?php endif; ?>
   </div>
 </section>
