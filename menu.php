@@ -10,6 +10,7 @@
     <li><a href="contact.php">Contact</a></li>
     <?php if (!empty($_SESSION['LoggedIn'])): ?>
       <li><a href="content.php">Members only</a></li>
+      <li><a href="groups.php">Groups</a></li>
       <li><a href="titles_all.php">Titles</a>
         <ul>
           <li><a href="add_title.php">Add a title</a></li>
