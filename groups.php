@@ -22,6 +22,15 @@ if (empty($_SESSION['csrf'])) {
 $errors = [];
 $old = ['group_name' => '', 'join_code' => ''];
 
+// group.php sends you back here (never revealing whether the group id was
+// bad or just not yours) when you try to open a group you don't belong to.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && isset($_GET['denied'])) {
+    $errors[] = "You don't have access to that group.";
+}
+
+// vote.php sends you back here on a stale/expired CSRF token.
+$expired = ($_SERVER['REQUEST_METHOD'] !== 'POST' && isset($_GET['expired']));
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
@@ -172,6 +181,12 @@ include 'header.php';
     <?php elseif ($notice === 'joined' && $noticeGroup): ?>
       <div class="notice notice-success" role="status">
         <p>You joined "<?php echo e($noticeGroup['name']); ?>"!</p>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($expired): ?>
+      <div class="notice notice-warn" role="status">
+        <p>Your session expired. Please try again.</p>
       </div>
     <?php endif; ?>
 

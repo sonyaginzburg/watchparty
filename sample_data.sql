@@ -42,3 +42,15 @@ INSERT INTO group_titles (group_title_id, group_id, title_id, added_by, reason, 
 (2, 1, 2, 2, 'Perfect for a night when we want something wild.',            'queued', '2026-11-01 19:10:00'),
 (3, 1, 3, 3, 'Slow burn, but we can binge two episodes.',                   'queued', '2026-11-02 12:00:00'),
 (4, 2, 3, 2, 'Roommate night pick.',                                        'queued', '2026-11-05 17:00:00');
+
+-- Votes, so the group 1 queue has a meaningful order instead of all zeros.
+-- Parasite (group_title 1): maya +1, jordan +1, sam +1  -> score 3 (top of the queue).
+-- Everything Everywhere (group_title 2): maya +1, jordan +1, sam -1 -> score 1, added 19:10 on 11/01.
+-- Severance in group 1 (group_title 3): maya -1, jordan +1, sam +1 -> score 1, added 12:00 on 11/02 (later),
+--   so it ties with group_title 2 on score and lands after it, showing the added_at tie-break.
+-- group_title 4 (Severance in Apartment 4B) is left with NO votes on purpose, so a title with
+-- zero votes still appearing in the queue is covered by real seed data, not just a test fixture.
+INSERT INTO votes (group_title_id, user_id, value) VALUES
+(1, 1, 1), (1, 2, 1), (1, 3, 1),
+(2, 1, 1), (2, 2, 1), (2, 3, -1),
+(3, 1, -1), (3, 2, 1), (3, 3, 1);

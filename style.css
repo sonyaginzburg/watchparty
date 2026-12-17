@@ -348,4 +348,30 @@ p  { margin: 0 0 1em; max-width: 60ch; }
   display: block; width: .8rem; height: .8rem; border-radius: 50%;
   background: var(--line); text-indent: -9999px; overflow: hidden;
 }
+
+/* ---------- Group queue page (group.php) ---------- */
+.group-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem 1.2rem; }
+.group-header .join-code { color: var(--muted); font-weight: 600; }
+.back-link { display: inline-block; margin: .6rem 0 0; }
+
+.rank-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  background: var(--ink); color: #fff; font-weight: 700; font-size: .9rem;
+}
+
+.score { font-weight: 700; font-size: 1.1rem; }
+.score-zero { color: var(--muted); font-weight: 600; }
+
+.vote-form { display: flex; gap: .4rem; }
+.vote-btn {
+  font: 600 .95rem var(--font-body); padding: .35rem .7rem;
+  border: 2px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.vote-up.is-active { background: #2E7D4F; border-color: #2E7D4F; color: #fff; }
+.vote-down.is-active { background: var(--curtain); border-color: var(--curtain); color: #fff; }
+.vote-clear { color: var(--muted); }
+
+.empty-state { color: var(--muted); }
 .rslides_tabs .rslides_here a { background: var(--curtain); }

@@ -1,0 +1,176 @@
+<?php
+require 'auth.php';
+require 'db.php';
+
+$groupId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+if ($groupId === false || $groupId === null) {
+    header('Location: groups.php');
+    exit;
+}
+
+if (empty($_SESSION['csrf'])) {
+    $_SESSION['csrf'] = bin2hex(random_bytes(16));
+}
+
+// Confirms the group exists AND I belong to it in one query, so a made-up
+// id and a real group I'm not in get the exact same response.
+$stmt = $pdo->prepare(
+    'SELECT g.group_id, g.name, g.join_code
+       FROM watch_groups g
+       JOIN group_members gm ON gm.group_id = g.group_id
+      WHERE g.group_id = ? AND gm.user_id = ?'
+);
+$stmt->execute([$groupId, $currentUserId]);
+$group = $stmt->fetch();
+
+if (!$group) {
+    header('Location: groups.php?denied=1');
+    exit;
+}
+
+// Ranked queue: score is SUM(votes), 0/NULL-safe so a title with no votes
+// still appears. "my_vote" picks out just my own row out of all the votes
+// on that title, via the same single join (no per-row query needed).
+$queueStmt = $pdo->prepare(
+    "SELECT gt.group_title_id, gt.reason, gt.added_at,
+            t.name AS title_name, t.media_type, t.release_year,
+            ge.name AS genre_name,
+            u.username AS added_by_name,
+            (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')
+               FROM title_services ts
+               JOIN streaming_services s ON s.service_id = ts.service_id
+              WHERE ts.title_id = t.title_id) AS services,
+            COALESCE(SUM(v.value), 0) AS score,
+            MAX(CASE WHEN v.user_id = ? THEN v.value END) AS my_vote
+       FROM group_titles gt
+       JOIN titles t ON t.title_id = gt.title_id
+       LEFT JOIN genres ge ON ge.genre_id = t.genre_id
+       JOIN users u ON u.user_id = gt.added_by
+       LEFT JOIN votes v ON v.group_title_id = gt.group_title_id
+      WHERE gt.group_id = ? AND gt.status = 'queued'
+      GROUP BY gt.group_title_id, gt.reason, gt.added_at, t.title_id, t.name,
+               t.media_type, t.release_year, ge.name, u.username
+      ORDER BY score DESC, gt.added_at ASC"
+);
+$queueStmt->execute([$currentUserId, $groupId]);
+$queue = $queueStmt->fetchAll();
+
+$watchedStmt = $pdo->prepare(
+    "SELECT gt.reason, gt.watched_at,
+            t.name AS title_name, t.media_type, t.release_year,
+            ge.name AS genre_name, u.username AS added_by_name,
+            (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')
+               FROM title_services ts
+               JOIN streaming_services s ON s.service_id = ts.service_id
+              WHERE ts.title_id = t.title_id) AS services
+       FROM group_titles gt
+       JOIN titles t ON t.title_id = gt.title_id
+       LEFT JOIN genres ge ON ge.genre_id = t.genre_id
+       JOIN users u ON u.user_id = gt.added_by
+      WHERE gt.group_id = ? AND gt.status = 'watched'
+      ORDER BY gt.watched_at DESC"
+);
+$watchedStmt->execute([$groupId]);
+$watched = $watchedStmt->fetchAll();
+
+include 'header.php';
+?>
+<section class="page">
+  <div class="wrap">
+    <p class="back-link"><a href="groups.php">&larr; All your groups</a></p>
+    <div class="group-header">
+      <h1><?php echo e($group['name']); ?></h1>
+      <span class="join-code">Join code: <?php echo e($group['join_code']); ?></span>
+    </div>
+
+    <h2>Queue</h2>
+    <?php if (!$queue): ?>
+      <p class="empty-state">Nothing queued yet. <a href="add_title.php">Add a title</a> to get started.</p>
+    <?php else: ?>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Title</th>
+              <th>Genre</th>
+              <th>Streaming on</th>
+              <th>Why watch it</th>
+              <th>Added by</th>
+              <th>Score</th>
+              <th>Your vote</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php $rank = 1; foreach ($queue as $row): ?>
+              <?php $myVote = ($row['my_vote'] !== null) ? (int) $row['my_vote'] : null; ?>
+              <tr>
+                <td><span class="rank-badge"><?php echo $rank++; ?></span></td>
+                <td>
+                  <strong><?php echo e($row['title_name']); ?></strong>
+                  (<?php echo ($row['media_type'] === 'show') ? 'TV show' : 'Movie'; ?><?php echo $row['release_year'] ? ', ' . e($row['release_year']) : ''; ?>)
+                </td>
+                <td><?php echo $row['genre_name'] ? e($row['genre_name']) : '-'; ?></td>
+                <td><?php echo $row['services'] ? e($row['services']) : '-'; ?></td>
+                <td><?php echo $row['reason'] ? e($row['reason']) : '-'; ?></td>
+                <td><?php echo e($row['added_by_name']); ?></td>
+                <td>
+                  <span class="<?php echo ((int) $row['score'] === 0) ? 'score-zero' : 'score'; ?>">
+                    <?php echo (int) $row['score']; ?>
+                  </span>
+                </td>
+                <td>
+                  <form action="vote.php" method="post" class="vote-form">
+                    <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+                    <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
+                    <button type="submit" name="action" value="up"
+                      class="vote-btn vote-up <?php echo ($myVote === 1) ? 'is-active' : ''; ?>">+1</button>
+                    <button type="submit" name="action" value="down"
+                      class="vote-btn vote-down <?php echo ($myVote === -1) ? 'is-active' : ''; ?>">-1</button>
+                    <button type="submit" name="action" value="clear" class="vote-btn vote-clear">Clear</button>
+                  </form>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+
+    <h2>Watched</h2>
+    <?php if (!$watched): ?>
+      <p class="empty-state">Nothing watched yet.</p>
+    <?php else: ?>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Genre</th>
+              <th>Streaming on</th>
+              <th>Why watch it</th>
+              <th>Added by</th>
+              <th>Watched on</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($watched as $row): ?>
+              <tr>
+                <td>
+                  <strong><?php echo e($row['title_name']); ?></strong>
+                  (<?php echo ($row['media_type'] === 'show') ? 'TV show' : 'Movie'; ?><?php echo $row['release_year'] ? ', ' . e($row['release_year']) : ''; ?>)
+                </td>
+                <td><?php echo $row['genre_name'] ? e($row['genre_name']) : '-'; ?></td>
+                <td><?php echo $row['services'] ? e($row['services']) : '-'; ?></td>
+                <td><?php echo $row['reason'] ? e($row['reason']) : '-'; ?></td>
+                <td><?php echo e($row['added_by_name']); ?></td>
+                <td><?php echo e(date('M j, Y g:i A', strtotime($row['watched_at']))); ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </div>
+</section>
+<?php include 'footer.php'; ?>

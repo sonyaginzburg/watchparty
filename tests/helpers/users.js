@@ -9,6 +9,10 @@ function uniqueUsername(prefix = 'tuser') {
 }
 
 async function login(page, username, password) {
+  // Always start from a clean slate: login.php shows an "already logged
+  // in" message (no form) if a session is still active, which several
+  // tests hit when switching identity mid-test.
+  await page.goto('/logout.php');
   await page.goto('/login.php');
   await page.fill('#username', username);
   await page.fill('#password', password);
