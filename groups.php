@@ -150,6 +150,20 @@ $stmt = $pdo->prepare(
 $stmt->execute([$currentUserId]);
 $myGroups = $stmt->fetchAll();
 
+// last_group is a convenience only - validate it as an integer and check it
+// against the groups I actually belong to (already loaded above) before
+// using it for anything. A tampered or stale cookie is simply ignored.
+$continueGroup = null;
+$lastGroupId = filter_var($_COOKIE['last_group'] ?? null, FILTER_VALIDATE_INT);
+if ($lastGroupId !== false && $lastGroupId !== null) {
+    foreach ($myGroups as $group) {
+        if ((int) $group['group_id'] === $lastGroupId) {
+            $continueGroup = $group;
+            break;
+        }
+    }
+}
+
 // After create/join we redirect here with ?created= or ?joined=<group_id>.
 // Only show the notice (and the join code) if that id is one of MY groups -
 // otherwise changing the number in the URL could leak another group's code.
@@ -188,6 +202,10 @@ include 'header.php';
       <div class="notice notice-warn" role="status">
         <p>Your session expired. Please try again.</p>
       </div>
+    <?php endif; ?>
+
+    <?php if ($continueGroup): ?>
+      <p><a href="group.php?id=<?php echo (int) $continueGroup['group_id']; ?>">Continue where you left off: <?php echo e($continueGroup['name']); ?></a></p>
     <?php endif; ?>
 
     <?php if ($errors): ?>

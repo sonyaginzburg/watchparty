@@ -1,0 +1,110 @@
+const { test, expect } = require('@playwright/test');
+const { login } = require('../helpers/users');
+
+async function getCookie(context, name) {
+  const cookies = await context.cookies();
+  return cookies.find((c) => c.name === name) || null;
+}
+
+test.describe('setting the cookie', () => {
+  test('visiting a group I belong to sets last_group', async ({ page, context }) => {
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/group.php?id=1');
+
+    const cookie = await getCookie(context, 'last_group');
+    expect(cookie).not.toBeNull();
+    expect(cookie.value).toBe('1');
+    expect(cookie.httpOnly).toBe(true);
+    expect(cookie.sameSite).toBe('Lax');
+    expect(cookie.path).toBe('/');
+
+    const daysOut = (cookie.expires - Date.now() / 1000) / 86400;
+    expect(daysOut).toBeGreaterThan(25);
+    expect(daysOut).toBeLessThan(35);
+  });
+});
+
+test.describe('not setting the cookie', () => {
+  test('a group I am not in does not set last_group', async ({ page, context }) => {
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/group.php?id=2'); // Apartment 4B - not maya's group
+    await expect(page).toHaveURL(/groups\.php\?denied=1/);
+
+    expect(await getCookie(context, 'last_group')).toBeNull();
+  });
+
+  test('a non-existent group does not set last_group', async ({ page, context }) => {
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/group.php?id=999');
+    await expect(page).toHaveURL(/groups\.php\?denied=1/);
+
+    expect(await getCookie(context, 'last_group')).toBeNull();
+  });
+});
+
+test.describe('reading the cookie', () => {
+  test('groups.php shows the continue link', async ({ page }) => {
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/group.php?id=1'); // sets the cookie
+    await page.goto('/groups.php');
+    await expect(page.locator('body')).toContainText('Continue where you left off: Friday Movie Night');
+  });
+
+  test('index.php shows the back link for a logged-in member', async ({ page }) => {
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/group.php?id=1'); // sets the cookie
+    await page.goto('/index.php');
+    await expect(page.locator('body')).toContainText('Back to Friday Movie Night');
+  });
+
+  test('add_title.php falls back to the cookie when no ?group= is given', async ({ page }) => {
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/group.php?id=1'); // sets the cookie to 1
+    await page.goto('/add_title.php');
+    await expect(page.locator('#group_id')).toHaveValue('1');
+  });
+});
+
+test.describe('a tampered cookie is ignored everywhere', () => {
+  test("another user's group id is ignored", async ({ page, context }) => {
+    await login(page, 'maya', 'watchparty123'); // not a member of group 2
+    await context.addCookies([
+      { name: 'last_group', value: '2', domain: '127.0.0.1', path: '/' },
+    ]);
+
+    await page.goto('/groups.php');
+    await expect(page.locator('body')).not.toContainText('Continue where you left off');
+
+    await page.goto('/index.php');
+    await expect(page.locator('body')).not.toContainText('Back to');
+
+    await page.goto('/add_title.php');
+    await expect(page.locator('#group_id')).toHaveValue('');
+  });
+
+  test('a non-numeric value is ignored', async ({ page, context }) => {
+    await login(page, 'jordan', 'movienight');
+    await context.addCookies([
+      { name: 'last_group', value: 'abc', domain: '127.0.0.1', path: '/' },
+    ]);
+
+    await page.goto('/groups.php');
+    await expect(page.locator('body')).not.toContainText('Continue where you left off');
+
+    await page.goto('/index.php');
+    await expect(page.locator('body')).not.toContainText('Back to');
+
+    await page.goto('/add_title.php');
+    await expect(page.locator('#group_id')).toHaveValue('');
+  });
+});
+
+test.describe('logged-out visitors', () => {
+  test('index.php shows nothing even if the cookie is present', async ({ page, context }) => {
+    await context.addCookies([
+      { name: 'last_group', value: '1', domain: '127.0.0.1', path: '/' },
+    ]);
+    await page.goto('/index.php');
+    await expect(page.locator('body')).not.toContainText('Back to');
+  });
+});

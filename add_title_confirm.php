@@ -10,7 +10,7 @@ if ($id) {
     // The join on group_members means people can only see entries from their own groups.
     $stmt = $pdo->prepare(
         "SELECT gt.reason, gt.added_at,
-                g.name AS group_name, t.name AS title_name, t.media_type, t.release_year,
+                g.group_id, g.name AS group_name, t.name AS title_name, t.media_type, t.release_year,
                 ge.name AS genre_name, u.username AS added_by_name,
                 (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')
                    FROM title_services ts
@@ -63,6 +63,7 @@ include 'header.php';
       </dl>
 
       <div class="actions">
+        <a class="btn" href="group.php?id=<?php echo (int) $row['group_id']; ?>">Back to the queue</a>
         <a class="btn" href="add_title.php">Add another title</a>
         <a class="btn btn-ghost" href="titles_all.php">See all titles</a>
       </div>

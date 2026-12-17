@@ -29,6 +29,25 @@ $stmt = $pdo->prepare(
 $stmt->execute([$currentUserId]);
 $groups = $stmt->fetchAll();
 
+$validGroupIds = array_map('strval', array_column($groups, 'group_id'));
+
+// Preselect a group: prefer ?group=, fall back to the last_group cookie.
+// Both are just convenience - only used if I'm actually a member of that
+// group (same check either way), otherwise silently ignored. A POST below
+// always overwrites this with whatever was actually submitted.
+$preselectGroupId = filter_input(INPUT_GET, 'group', FILTER_VALIDATE_INT);
+if ($preselectGroupId === false || $preselectGroupId === null
+    || !in_array((string) $preselectGroupId, $validGroupIds, true)) {
+    $preselectGroupId = filter_var($_COOKIE['last_group'] ?? null, FILTER_VALIDATE_INT);
+    if ($preselectGroupId === false || $preselectGroupId === null
+        || !in_array((string) $preselectGroupId, $validGroupIds, true)) {
+        $preselectGroupId = null;
+    }
+}
+if ($preselectGroupId !== null) {
+    $old['group_id'] = (string) $preselectGroupId;
+}
+
 // A secret token that proves the form came from our own page.
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
@@ -47,7 +66,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Your session expired. Please try again.';
     }
 
-    $validGroupIds = array_map('strval', array_column($groups, 'group_id'));
     if (!in_array($old['group_id'], $validGroupIds, true)) {
         $errors[] = 'Please choose one of your groups.';
     }

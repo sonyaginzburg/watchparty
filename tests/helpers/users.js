@@ -19,4 +19,15 @@ async function login(page, username, password) {
   await page.click('input[type="submit"]');
 }
 
-module.exports = { uniqueUsername, login };
+// Creates a brand-new group (via the UI, as the currently logged-in user)
+// and returns its numeric group_id. Used by tests that need an isolated
+// group to mutate, instead of touching the seeded groups other specs rely on.
+async function createGroup(page, name) {
+  await page.goto('/groups.php');
+  await page.fill('#group_name', name);
+  await page.click('input[value="Create group"]');
+  const match = page.url().match(/created=(\d+)/);
+  return Number(match[1]);
+}
+
+module.exports = { uniqueUsername, login, createGroup };

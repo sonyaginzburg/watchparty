@@ -28,6 +28,16 @@ if (!$group) {
     exit;
 }
 
+// Remember this as a convenience only - every future read of this cookie
+// re-checks membership on the server, never trusts it alone. Set now,
+// before any HTML output (header.php is the first include that prints any).
+setcookie('last_group', (string) $groupId, [
+    'expires'  => time() + 60 * 60 * 24 * 30,
+    'path'     => '/',
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+
 // Ranked queue: score is SUM(votes), 0/NULL-safe so a title with no votes
 // still appears. "my_vote" picks out just my own row out of all the votes
 // on that title, via the same single join (no per-row query needed).
@@ -81,11 +91,12 @@ include 'header.php';
     <div class="group-header">
       <h1><?php echo e($group['name']); ?></h1>
       <span class="join-code">Join code: <?php echo e($group['join_code']); ?></span>
+      <a class="btn btn-small" href="add_title.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
     </div>
 
     <h2>Queue</h2>
     <?php if (!$queue): ?>
-      <p class="empty-state">Nothing queued yet. <a href="add_title.php">Add a title</a> to get started.</p>
+      <p class="empty-state">Nothing queued yet. <a href="add_title.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a> to get started.</p>
     <?php else: ?>
       <div class="table-scroll">
         <table class="data-table">

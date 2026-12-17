@@ -1,4 +1,25 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) { session_start(); }
+
+// last_group is a convenience only: validate it as an integer and re-check
+// membership on the server before using it. The public home page must not
+// touch the database at all unless both of these are true.
+$continueGroup = null;
+if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
+    $lastGroupId = filter_var($_COOKIE['last_group'] ?? null, FILTER_VALIDATE_INT);
+    if ($lastGroupId !== false && $lastGroupId !== null) {
+        require 'db.php';
+        $stmt = $pdo->prepare(
+            'SELECT g.group_id, g.name
+               FROM watch_groups g
+               JOIN group_members gm ON gm.group_id = g.group_id
+              WHERE g.group_id = ? AND gm.user_id = ?'
+        );
+        $stmt->execute([$lastGroupId, (int) $_SESSION['user_id']]);
+        $continueGroup = $stmt->fetch();
+    }
+}
+
 // Scripts for the home-page slideshow. header.php prints this inside <head>.
 $extraHead = <<<'HTML'
   <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.8.3/jquery.min.js"></script>
@@ -23,6 +44,9 @@ include 'header.php';
     <div class="hero-copy">
       <h1>Stop debating. Start watching.</h1>
       <p class="lede">Make a shared watchlist with your friends, add movies and shows, and vote. The title with the most votes goes to the top of the queue.</p>
+      <?php if ($continueGroup): ?>
+        <p><a href="group.php?id=<?php echo (int) $continueGroup['group_id']; ?>">Back to <?php echo htmlspecialchars($continueGroup['name'], ENT_QUOTES, 'UTF-8'); ?></a></p>
+      <?php endif; ?>
     </div>
 
     <div class="hero-queue" id="queue">
