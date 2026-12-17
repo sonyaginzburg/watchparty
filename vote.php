@@ -29,18 +29,20 @@ if ($groupTitleId === false || $groupTitleId === null) {
 }
 
 // The one security-critical check: this group_title must belong to a group
-// I'm actually a member of. A bad id and someone else's group look identical.
+// I'm actually a member of, AND still be queued (a watched title is frozen -
+// its score is final). A bad id, someone else's group, and an already-watched
+// title all look identical here.
 $membership = $pdo->prepare(
-    'SELECT gt.group_id
+    "SELECT gt.group_id
        FROM group_titles gt
        JOIN group_members gm ON gm.group_id = gt.group_id
-      WHERE gt.group_title_id = ? AND gm.user_id = ?'
+      WHERE gt.group_title_id = ? AND gm.user_id = ? AND gt.status = 'queued'"
 );
 $membership->execute([$groupTitleId, $currentUserId]);
 $row = $membership->fetch();
 
 if (!$row) {
-    rejectVote("Forbidden: you're not a member of that group.");
+    rejectVote("Forbidden: you can't vote on that.");
 }
 
 if (!in_array($action, ['up', 'down', 'clear'], true)) {
