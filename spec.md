@@ -152,3 +152,14 @@ Tip: the course assignment form (`add_title.html` / `response.php`) becomes the 
 - Does the instructor allow third-party Composer/PHPMailer and an external API (TMDB)? Confirm before building.
 - What should a logged-out visitor see in the carousel? Current proposal: a static set of featured or sample posters, with no group data shown.
 - Should deleting a group be supported? Currently out of scope; owner can only remove titles.
+
+## 12. Testing
+
+Automated browser tests (Playwright) live in `tests/`, with their own `package.json` and
+`node_modules`, separate from the PHP app. They run against a dedicated `watchparty_test`
+database (rebuilt from `schema.sql` and `sample_data.sql` before each run) and a throwaway
+PHP server on `127.0.0.1:8081`, so the real `watchparty` database and the Apache/XAMPP site are
+never touched. `db.php` picks its database name from the `WATCHPARTY_DB` environment variable,
+defaulting to `watchparty` so normal use is unaffected. See the "Testing" section of
+`README.md` for the commands. Contact Us is intentionally not covered yet, since it sends real
+email.

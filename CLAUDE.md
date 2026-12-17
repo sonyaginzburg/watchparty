@@ -22,11 +22,13 @@ Read `spec.md` first: it is the plan. `schema.sql` is the database design. `samp
 8. Do NOT restructure folders, rename files, or add frameworks/Composer packages. Keep the flat layout.
 9. Do not change the database design without telling me first. If a schema change is needed, write it as a SQL snippet I can run and also update `schema.sql`.
 10. Make the smallest change that does the job. No unrelated refactors.
+11. Every new feature must add or extend the Playwright tests under `tests/`, and you must run them (and have them passing) before telling me the feature is done. Tests only ever run against `watchparty_test`, never the real `watchparty` database.
 
 ## How we work
 - One feature at a time. Start by showing a short plan and the list of files you will create or change; wait for my OK.
 - When the feature is built, STOP. Give me numbered test steps I can run in the browser (logged in as maya / watchparty123, jordan / movienight, sam / popcorn42).
 - I test it, then I commit. Do not commit for me unless I ask.
+- Run `npm test` in `tests/` before reporting a feature done; tell me the result either way.
 - Explain new ideas briefly in plain language: I am a student and want to understand the code.
 
 ## Build order (from spec.md)

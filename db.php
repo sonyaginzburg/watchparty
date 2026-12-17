@@ -1,7 +1,7 @@
 <?php
 // Connects to MySQL and gives every page a $pdo variable to use.
 $host   = 'localhost';
-$dbname = 'watchparty';
+$dbname = getenv('WATCHPARTY_DB') ?: 'watchparty';
 $dbuser = 'root';
 $dbpass = '';          // XAMPP's default root password is empty
 
