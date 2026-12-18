@@ -2,6 +2,10 @@
 <footer class="site-footer">
   <div class="wrap footer-row">
     <p>&copy; <?php echo date('Y'); ?> WatchParty</p>
+    <p class="tmdb-attribution">
+      <img class="tmdb-logo" src="images/tmdb-logo.svg" alt="The Movie Database (TMDB)">
+      This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+    </p>
   </div>
 </footer>
 <script src="jquery.slimmenu.min.js"></script>

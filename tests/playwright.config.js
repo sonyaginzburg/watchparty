@@ -2,6 +2,7 @@ const path = require('path');
 const { defineConfig } = require('@playwright/test');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
+const TESTS_ROOT = __dirname;
 
 module.exports = defineConfig({
   testDir: './tests',
@@ -12,14 +13,47 @@ module.exports = defineConfig({
     baseURL: 'http://127.0.0.1:8081',
   },
   globalSetup: require.resolve('./global-setup.js'),
-  webServer: {
-    command: '"C:\\xampp\\php\\php.exe" -S 127.0.0.1:8081',
-    cwd: PROJECT_ROOT,
-    url: 'http://127.0.0.1:8081/login.php',
-    reuseExistingServer: false,
-    timeout: 20_000,
-    env: {
-      WATCHPARTY_DB: 'watchparty_test',
+  webServer: [
+    {
+      // Main app server, pointed at the fake TMDB server below with a dummy token.
+      command: '"C:\\xampp\\php\\php.exe" -S 127.0.0.1:8081',
+      cwd: PROJECT_ROOT,
+      url: 'http://127.0.0.1:8081/login.php',
+      reuseExistingServer: false,
+      timeout: 20_000,
+      env: {
+        WATCHPARTY_DB: 'watchparty_test',
+        WATCHPARTY_TMDB_BASE: 'http://127.0.0.1:8082',
+        WATCHPARTY_TMDB_TOKEN: 'dummy-test-token-123',
+      },
     },
-  },
+    {
+      // Fake TMDB server: invented titles only, never real TMDB data.
+      command: 'node fake-tmdb-server.js',
+      cwd: TESTS_ROOT,
+      url: 'http://127.0.0.1:8082/healthz',
+      reuseExistingServer: false,
+      timeout: 20_000,
+      env: {
+        PORT: '8082',
+      },
+    },
+    {
+      // A second app server with no TMDB token configured at all, used only
+      // by the "missing token shows the fallback" test. Separate port/process
+      // because the token is fixed for the lifetime of a webServer entry.
+      command: '"C:\\xampp\\php\\php.exe" -S 127.0.0.1:8083',
+      cwd: PROJECT_ROOT,
+      url: 'http://127.0.0.1:8083/login.php',
+      reuseExistingServer: false,
+      timeout: 20_000,
+      env: {
+        WATCHPARTY_DB: 'watchparty_test',
+        WATCHPARTY_TMDB_TOKEN: '',
+        // Defense in depth: even if the empty-token handling ever regresses,
+        // this still can't reach the real TMDB - it would hit our fake server.
+        WATCHPARTY_TMDB_BASE: 'http://127.0.0.1:8082',
+      },
+    },
+  ],
 });

@@ -139,7 +139,7 @@ include 'header.php';
         <?php endif; ?>
       <?php endif; ?>
 
-      <a class="btn btn-small" href="add_title.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
+      <a class="btn btn-small" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
     </div>
 
     <?php if ($actionNotice === 'watched'): ?>
@@ -152,7 +152,7 @@ include 'header.php';
 
     <h2>Queue</h2>
     <?php if (!$queue): ?>
-      <p class="empty-state">Nothing queued yet. <a href="add_title.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a> to get started.</p>
+      <p class="empty-state">Nothing queued yet. <a href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a> to get started.</p>
     <?php else: ?>
       <div class="table-scroll">
         <table class="data-table">
