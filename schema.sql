@@ -68,15 +68,18 @@ CREATE TABLE streaming_services (
 
 -- 6. titles: shared catalog of movies and shows (each real title stored once).
 --    tmdb_id is NULL for titles entered by hand (a unique key allows many NULLs).
+--    tmdb_synced_at is when the TMDB-sourced fields were last fetched from TMDB
+--    (NULL for typed-in titles). tmdb_refresh_stale.php re-fetches rows older than 5 months.
 CREATE TABLE titles (
-  title_id     INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  tmdb_id      INT UNSIGNED NULL,
-  media_type   ENUM('movie','show') NOT NULL,
-  name         VARCHAR(200) NOT NULL,
-  release_year SMALLINT UNSIGNED NULL,
-  overview     TEXT NULL,
-  poster_path  VARCHAR(255) NULL,
-  genre_id     INT UNSIGNED NULL,
+  title_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  tmdb_id        INT UNSIGNED NULL,
+  media_type     ENUM('movie','show') NOT NULL,
+  name           VARCHAR(200) NOT NULL,
+  release_year   SMALLINT UNSIGNED NULL,
+  overview       TEXT NULL,
+  poster_path    VARCHAR(255) NULL,
+  tmdb_synced_at DATETIME NULL DEFAULT NULL,
+  genre_id       INT UNSIGNED NULL,
   PRIMARY KEY (title_id),
   UNIQUE KEY uq_titles_tmdb (media_type, tmdb_id),
   CONSTRAINT fk_titles_genre FOREIGN KEY (genre_id)

@@ -10,7 +10,7 @@ if ($id) {
     // The join on group_members means people can only see entries from their own groups.
     $stmt = $pdo->prepare(
         "SELECT gt.reason, gt.added_at,
-                g.group_id, g.name AS group_name, t.name AS title_name, t.media_type, t.release_year,
+                g.group_id, g.name AS group_name, t.name AS title_name, t.media_type, t.release_year, t.poster_path,
                 ge.name AS genre_name, u.username AS added_by_name,
                 (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')
                    FROM title_services ts
@@ -35,6 +35,10 @@ include 'header.php';
     <?php if ($row): ?>
       <h1>Thanks, <?php echo e($currentUsername); ?>!</h1>
       <p class="lede">Your title was added to <strong><?php echo e($row['group_name']); ?></strong>. Here is what we saved:</p>
+
+      <?php if ($row['poster_path']): ?>
+        <img class="confirm-poster" src="https://image.tmdb.org/t/p/w342<?php echo e($row['poster_path']); ?>" alt="">
+      <?php endif; ?>
 
       <dl class="summary">
         <dt>Title</dt>

@@ -1,3 +1,50 @@
+## TMDB
+
+Movie and show search uses [TMDB](https://www.themoviedb.org/). The API read token goes in
+`config.php` as `'tmdb_token'` (that file is not committed). The browser never sees the token.
+
+- Searching (`search.php`) and adding a title picked from search (`add_title.php?tmdb_id=...`)
+  are the only pages that call TMDB. When a title is picked, the server fetches its details from
+  TMDB again (for the prefilled form and again on save), so only `tmdb_id` and `media_type` come
+  from the browser.
+- TMDB titles are stored once in `titles`, keyed on (`media_type`, `tmdb_id`), and shared by
+  every group that adds them. Name, year, type, overview and poster are read-only on the form.
+  The genre is a dropdown the member can change. If the title is already saved with a genre
+  (say another group added it), that genre is preselected, so it only changes when someone picks
+  a different one. Otherwise TMDB's genres are mapped to our 10 genres (separate maps for movies
+  and TV) to suggest one, or "No genre" if nothing fits.
+- Add-from-TMDB is limited to 20 requests a minute per session (page views and saves together;
+  search has its own limit of 10). Over the limit you get a friendly message and the manual form.
+- If TMDB is down or has no match, you can always add the title by hand.
+
+### Keeping TMDB data fresh (run at least every 5 months)
+
+TMDB's terms allow caching their data for at most 6 months. Each TMDB title records when it was
+last fetched (`titles.tmdb_synced_at`). **At least every 5 months**, run:
+
+```
+cd C:\xampp\htdocs\watchparty
+C:\xampp\php\php.exe tmdb_refresh_stale.php
+```
+
+It re-fetches every TMDB title last synced more than 5 months ago (or never), and updates its name, year, overview and poster (the genre is left as members chose it). If
+TMDB no longer has a title, its TMDB fields (TMDB id, overview, poster) are cleared and it stays
+on group lists as a typed-in title. Titles it could not reach TMDB for are left alone and listed
+as `failed`; the script then exits with code 1, so just run it again later. It pauses briefly
+between requests. It only runs from the command line: opening it in a browser gives a 403.
+
+To check it without waiting, you can run it any time: if nothing is stale it reports
+`0 stale TMDB title(s) to refresh.` and changes nothing.
+
+### Upgrading an existing database
+
+If your `watchparty` database was created before `tmdb_synced_at` existed, add the column once
+(phpMyAdmin, SQL tab):
+
+```sql
+ALTER TABLE titles ADD COLUMN tmdb_synced_at DATETIME NULL DEFAULT NULL AFTER poster_path;
+```
+
 ## Testing
 
 Automated browser tests live in `tests/` (Playwright) and are kept separate from the PHP app:
@@ -24,3 +71,7 @@ npm run test:report # open the HTML report from the last run
 The tests start their own PHP server on `http://127.0.0.1:8081` (pointed at `watchparty_test`)
 and shut it down afterward. Your normal `http://localhost/watchparty` (via Apache/XAMPP) and the
 real `watchparty` database are never touched.
+
+The tests never call the real TMDB either: they start a fake TMDB server
+(`tests/fake-tmdb-server.js`, on `http://127.0.0.1:8082`) that returns invented titles only, and
+`tests/tmdb_add.spec.js` runs `tmdb_refresh_stale.php` against it with `WATCHPARTY_DB=watchparty_test`.

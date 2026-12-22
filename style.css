@@ -973,3 +973,33 @@ p {
   margin-top: .4rem;
   align-self: start;
 }
+
+/* ---------- Title picked from TMDB (add_title.php, add_title_confirm.php) ---------- */
+.tmdb-pick {
+  flex-direction: row;
+  margin-bottom: 1rem;
+}
+
+.tmdb-pick .search-poster {
+  width: 140px;
+  height: 210px;
+  flex: none;
+}
+
+.confirm-poster {
+  width: 140px;
+  height: auto;
+  display: block;
+  margin: 0 0 1rem;
+  border-radius: var(--radius);
+}
+
+@media (max-width: 480px) {
+  .tmdb-pick {
+    flex-direction: column;
+  }
+  .tmdb-pick .search-poster {
+    width: 100%;
+    height: 300px;
+  }
+}

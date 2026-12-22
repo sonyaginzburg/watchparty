@@ -42,10 +42,10 @@ There is no site-wide admin role. "Owner" is per group.
 2. **Create a group.** Name it; the system generates a join code. The creator becomes owner and a member.
 3. **Join a group.** Enter a join code. The user becomes a member.
 4. **Add a title.**
-   a. Search TMDB by name and see results with posters.
-   b. Pick one, then fill in the add form (group, type, streaming services, "why should we watch it?").
-   c. If TMDB has no match or is unreachable, use manual entry (name, year, type, genre, and so on).
-   d. A confirmation page shows the saved data.
+   a. Search TMDB by name (`search.php`) and see results with posters.
+   b. "Choose this one" opens the add form prefilled from TMDB: poster, name, type, year and overview are shown read-only. The genre is a dropdown of our genres (plus "No genre"). If the title is already in the catalog with a genre, that saved genre is preselected; otherwise it is preselected from TMDB's genres when one maps. The member picks the group, can change the genre, and fills in streaming services and "why should we watch it?".
+   c. If TMDB has no match, is unreachable, or the chosen title can't be loaded, use manual entry (name, year, type, genre, and so on).
+   d. A confirmation page shows the saved data (with the poster for TMDB titles).
 5. **Vote.** On the group's queue each member can vote +1 or -1 per title, change their vote, or clear it. The queue is sorted by score (sum of votes), ties broken by earliest added.
 6. **Watch.** The owner marks the top title as watched. It leaves the queue and appears in the group's Watched history.
 7. **Home carousel.** A jQuery carousel shows the top-voted titles of the user's active group.
@@ -62,7 +62,9 @@ There is no site-wide admin role. "Owner" is per group.
 | `groups.php` | member | List my groups; create or join a group |
 | `group.php?id=` | member of group | The queue, ranked by votes, with vote buttons; Watched history |
 | `search.php` | member | TMDB search results |
-| `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes) |
+| `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB |
+| `tmdb.php` | n/a | Server-side TMDB helper: search, one-title details, genre mapping |
+| `tmdb_refresh_stale.php` | command line only | Re-fetches TMDB titles older than 5 months (refuses web requests) |
 | `add_title_confirm.php` | member | Confirmation page that displays saved data |
 | `vote.php` | member | POST endpoint for voting (AJAX or form) |
 | `includes/` | n/a | `header.php`, `footer.php`, `menu.php`, `db.php`, `auth.php`, `config.php` |
@@ -82,7 +84,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | `group_members` | PK (`group_id`, `user_id`), `role` ENUM(owner, member), `joined_at` | Many-to-many users and groups |
 | `genres` | `genre_id` PK, `name` | **Lookup table** feeding the genre dropdown |
 | `streaming_services` | `service_id` PK, `name` | **Lookup table** feeding the checkboxes |
-| `titles` | `title_id` PK, `tmdb_id` NULL UNIQUE, `media_type` ENUM(movie, show), `name`, `release_year`, `overview`, `poster_path`, `genre_id` FK genres | Shared catalog; one row per real title |
+| `titles` | `title_id` PK, `tmdb_id` NULL, `media_type` ENUM(movie, show), `name`, `release_year`, `overview`, `poster_path`, `tmdb_synced_at` DATETIME NULL, `genre_id` NULL FK genres, UNIQUE (`media_type`, `tmdb_id`) | Shared catalog; one row per real title. TMDB movie and TV ids are separate number spaces, so the unique key includes `media_type`. `tmdb_synced_at` is when the TMDB fields were last fetched (NULL for typed-in titles). |
 | `title_services` | PK (`title_id`, `service_id`), both FK | Which services carry a title |
 | `group_titles` | `group_title_id` PK, `group_id` FK, `title_id` FK, `added_by` FK users, `reason`, `status` ENUM(queued, watched), `added_at`, `watched_at`, UNIQUE (`group_id`, `title_id`) | A title on a specific group's list |
 | `votes` | `vote_id` PK, `group_title_id` FK, `user_id` FK, `value` TINYINT (+1/-1), `voted_at`, UNIQUE (`group_title_id`, `user_id`) | One vote per member per list entry |
@@ -97,7 +99,12 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 - **Authentication:** PHP sessions, `password_hash` / `password_verify`, session ID regenerated on login. Pages marked member require login; otherwise redirect to `login.php`.
 - **Authorization:** every group page and action checks that the user belongs to that group. The owner check is applied to mark-watched, remove and regenerate-code.
 - **Voting:** value must be +1 or -1; a repeat vote updates the existing row (upsert on the unique key). A member can retract their vote.
-- **TMDB:** the API key lives in `config.php` (not committed). PHP calls TMDB server-side; the browser never sees the key. Selected results are copied into `titles` (deduplicated by `tmdb_id`). The site shows TMDB's required attribution in the footer.
+- **TMDB:** the API token lives in `config.php` (not committed). PHP calls TMDB server-side; the browser never sees the token. The site shows TMDB's required attribution in the footer.
+- **When TMDB is called:** only by search (`search.php`, rate-limited to 10 per session per minute), by add-from-TMDB (`add_title.php` with a `tmdb_id`, page views and saves together rate-limited to 20 per session per minute; over the limit the member gets a friendly message and the manual form, and nothing is saved), and by `tmdb_refresh_stale.php`. Other page loads read only our database.
+- **Tamper-proof selection:** only `tmdb_id` and `media_type` travel through the browser. `add_title.php` re-fetches the title from TMDB on the server both when showing the prefilled form and when saving, and ignores any name, year, type, poster or overview fields in the POST. The genre is the one field the member chooses: the posted `genre_id` must be empty ("No genre") or exist in `genres`, otherwise the form is shown again with an error and nothing is saved. If the re-fetch fails (error, timeout, or TMDB no longer has the title), nothing is saved and the member sees a friendly message and the manual form (keeping their group, genre, services and note).
+- **Dedupe:** TMDB titles are deduplicated on (`media_type`, `tmdb_id`). Adding one that is already in the catalog (for example, from another group) reuses that row and refreshes its TMDB fields. Because the form preselects the row's saved genre, the genre only changes when a member picks a different one. Typed-in titles keep their own rule: same type and name is the same title, unless both have a year and the years differ.
+- **Genre mapping (a suggestion only):** TMDB movie and TV genres use different ids and names, so each has its own map to our 10 genres (for example movie "Adventure" and TV "Action & Adventure" become Action; movie "Science Fiction", movie "Fantasy" and TV "Sci-Fi & Fantasy" become Sci-Fi; "Crime", in both, becomes Thriller). The first TMDB genre with a match wins and is preselected in the dropdown, but only for a title that is not saved yet or was saved with no genre; a saved genre always takes priority. If none matches (Western, Family, War, History, Music, Reality, Kids, ...), "No genre" is preselected. Whatever the member saves is what is stored.
+- **Freshness (TMDB caching rule):** TMDB data may be kept for at most 6 months. `tmdb_refresh_stale.php` (command line only) re-fetches every title with a `tmdb_id` whose `tmdb_synced_at` is older than 5 months or missing, updates its name, year, overview and poster (not the genre, which members choose) and sets `tmdb_synced_at`. If TMDB answers 404, it clears the TMDB-sourced fields (`tmdb_id`, `overview`, `poster_path`, `tmdb_synced_at`); the name, year and genre stay so the title still shows on group lists. Other errors leave the row for the next run. It pauses 0.25 s between requests. **It must be run at least every 5 months** (see `README.md`).
 - **Manual fallback:** if TMDB returns no results or errors or times out, the search page offers "Add it manually", which inserts a `titles` row with `tmdb_id` NULL.
 - **Validation:** server-side for all forms (required fields, lengths, year range, type and genre must exist, services must exist). Light client-side validation is allowed but never relied on.
 - **Security:** PDO prepared statements everywhere, `htmlspecialchars` on output, CSRF token on every POST form, no secrets in the zip (`config.sample.php` provided).
@@ -162,4 +169,6 @@ PHP server on `127.0.0.1:8081`, so the real `watchparty` database and the Apache
 never touched. `db.php` picks its database name from the `WATCHPARTY_DB` environment variable,
 defaulting to `watchparty` so normal use is unaffected. See the "Testing" section of
 `README.md` for the commands. Contact Us is intentionally not covered yet, since it sends real
-email.
+email. TMDB is never called by the tests: a fake TMDB server (`tests/fake-tmdb-server.js`, on
+`127.0.0.1:8082`) returns invented titles only, including deliberate 404s, 500s and a slow
+response, and the refresh script is tested by running it against that fake server.

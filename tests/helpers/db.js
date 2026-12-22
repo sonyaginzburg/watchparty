@@ -38,4 +38,21 @@ function queryTestDb(sql) {
   });
 }
 
-module.exports = { queryTestDb };
+// Write access for test SETUP only (e.g. backdating tmdb_synced_at so the
+// refresh script has something stale to work on). Same hard lock: the mysql
+// client is opened on watchparty_test, and any statement that could switch to
+// or touch another database is refused before it is sent.
+function execTestDb(sql) {
+  if (/\bUSE\b|\bDATABASE\b|\bwatchparty(?!_test)\b|\bwatchparty_test\./i.test(sql)) {
+    throw new Error('execTestDb refuses statements that name or switch databases.');
+  }
+  const result = spawnSync(MYSQL_EXE, ['-u', 'root', TEST_DB], { input: sql, encoding: 'utf8' });
+  if (result.error) {
+    throw new Error(`execTestDb: could not run mysql.exe (${result.error.message})`);
+  }
+  if (result.status !== 0) {
+    throw new Error(`execTestDb failed (exit ${result.status}):\n${result.stderr}`);
+  }
+}
+
+module.exports = { queryTestDb, execTestDb };

@@ -33,7 +33,10 @@ function tmdbIsPosterPathValid($posterPath) {
         && preg_match('/^\/[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png)$/', $posterPath) === 1;
 }
 
-function tmdbRequest($path, array $query) {
+// $httpStatus (optional, filled in by reference) lets a caller tell "TMDB
+// says this does not exist" (404) apart from "TMDB is down" (anything else).
+function tmdbRequest($path, array $query, &$httpStatus = null) {
+    $httpStatus = null;
     $creds = tmdbCredentials();
     if ($creds['token'] === '') {
         return false; // no token configured - treat TMDB as unavailable, no network call made
@@ -58,6 +61,7 @@ function tmdbRequest($path, array $query) {
     $error  = curl_error($ch);
     $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+    $httpStatus = ($errno === 0) ? (int) $status : null;
 
     if ($errno !== 0) {
         error_log('tmdb.php: cURL error ' . $errno . ' - ' . $error);
@@ -134,4 +138,118 @@ function tmdbSearch($query) {
     }
 
     return ['ok' => true, 'results' => $results];
+}
+
+// TMDB genre id => one of OUR genre names (the `genres` table). Movies and TV
+// use different lists: TV merges some genres ("Action & Adventure",
+// "Sci-Fi & Fantasy") and has its own ids for them. Ids not listed here
+// (Family, War, Western, History, Music, Reality, Kids, ...) have no good
+// match in our 10 genres, so they are skipped. This is only a suggestion:
+// the member can change the genre on the add form.
+const TMDB_MOVIE_GENRES = [
+    28    => 'Action',       // Action
+    12    => 'Action',       // Adventure
+    16    => 'Animation',
+    35    => 'Comedy',
+    80    => 'Thriller',     // Crime
+    99    => 'Documentary',
+    18    => 'Drama',
+    14    => 'Sci-Fi',       // Fantasy
+    27    => 'Horror',
+    9648  => 'Mystery',
+    10749 => 'Romance',
+    878   => 'Sci-Fi',       // Science Fiction
+    53    => 'Thriller',
+];
+const TMDB_TV_GENRES = [
+    10759 => 'Action',       // Action & Adventure
+    16    => 'Animation',
+    35    => 'Comedy',
+    80    => 'Thriller',     // Crime
+    99    => 'Documentary',
+    18    => 'Drama',
+    9648  => 'Mystery',
+    10765 => 'Sci-Fi',       // Sci-Fi & Fantasy
+];
+
+// Returns our genre name for the first TMDB genre that has a match, or null.
+// TMDB lists a title's main genre first, so "first match wins" is a fair pick.
+function tmdbMapGenre($mediaType, $tmdbGenres) {
+    $map = ($mediaType === 'movie') ? TMDB_MOVIE_GENRES : TMDB_TV_GENRES;
+    if (!is_array($tmdbGenres)) {
+        return null;
+    }
+    foreach ($tmdbGenres as $genre) {
+        $id = is_array($genre) ? ($genre['id'] ?? null) : null;
+        if (is_int($id) && isset($map[$id])) {
+            return $map[$id];
+        }
+    }
+    return null;
+}
+
+// Looks up our genre_id for a mapped genre name (null stays null).
+function tmdbGenreId(PDO $pdo, $genreName) {
+    if ($genreName === null) {
+        return null;
+    }
+    $stmt = $pdo->prepare('SELECT genre_id FROM genres WHERE name = ?');
+    $stmt->execute([$genreName]);
+    $id = $stmt->fetchColumn();
+    return ($id === false) ? null : (int) $id;
+}
+
+// Fetches ONE title straight from TMDB by id. This is how the server gets
+// trustworthy data: the browser only ever sends tmdb_id + media_type, and
+// everything else (name, year, overview, poster, genre) comes from here.
+// Returns one of:
+//   ['status' => 'ok', 'title' => [...]]
+//   ['status' => 'not_found']   TMDB answered 404: the title no longer exists
+//   ['status' => 'error']       anything else (no token, timeout, bad data...)
+function tmdbDetails($mediaType, $tmdbId) {
+    if (!in_array($mediaType, ['movie', 'show'], true)
+        || !is_int($tmdbId) || $tmdbId < 1 || $tmdbId > 4294967295) {
+        return ['status' => 'error'];
+    }
+
+    $path = (($mediaType === 'movie') ? '/movie/' : '/tv/') . $tmdbId;
+    $data = tmdbRequest($path, ['language' => 'en-US'], $httpStatus);
+
+    if ($data === false) {
+        return ['status' => ($httpStatus === 404) ? 'not_found' : 'error'];
+    }
+    if ((int) ($data['id'] ?? 0) !== $tmdbId) {
+        return ['status' => 'error']; // not the title we asked for
+    }
+
+    $name = ($mediaType === 'movie') ? ($data['title'] ?? '') : ($data['name'] ?? '');
+    $date = ($mediaType === 'movie') ? ($data['release_date'] ?? '') : ($data['first_air_date'] ?? '');
+    if (!is_string($name) || trim($name) === '') {
+        return ['status' => 'error'];
+    }
+
+    $year = null;
+    if (is_string($date) && preg_match('/^(\d{4})-/', $date, $m)) {
+        $y = (int) $m[1];
+        if ($y >= 1888 && $y <= (int) date('Y') + 5) { // same range as the manual form
+            $year = $y;
+        }
+    }
+
+    $overview = is_string($data['overview'] ?? null) ? trim($data['overview']) : '';
+
+    $posterPath = $data['poster_path'] ?? null;
+    if (!tmdbIsPosterPathValid($posterPath)) {
+        $posterPath = null;
+    }
+
+    return ['status' => 'ok', 'title' => [
+        'tmdb_id'      => $tmdbId,
+        'media_type'   => $mediaType,
+        'name'         => mb_substr(trim($name), 0, 200), // fits titles.name
+        'release_year' => $year,
+        'overview'     => ($overview === '') ? null : $overview,
+        'poster_path'  => $posterPath,
+        'genre_name'   => tmdbMapGenre($mediaType, $data['genres'] ?? []),
+    ]];
 }

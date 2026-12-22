@@ -25,12 +25,89 @@ const SHOW_RESULT = {
   genre_ids: [35],
 };
 
+// Details endpoints (/movie/:id and /tv/:id), the shape TMDB returns for one
+// title: full genre objects instead of genre_ids. All invented.
+const MOVIE_DETAILS = {
+  // Action + Adventure -> our "Action"
+  900001: { ...MOVIE_RESULT, genres: [{ id: 28, name: 'Action' }, { id: 12, name: 'Adventure' }] },
+  // Western + War have no match in our genres -> genre left unset
+  900003: {
+    id: 900003, title: 'Tumbleweed Accountants', release_date: '2015-02-14',
+    overview: 'Two bookkeepers audit a ghost town that refuses to balance its ledgers.',
+    poster_path: null, genres: [{ id: 37, name: 'Western' }, { id: 10752, name: 'War' }],
+  },
+  // Crime -> our "Thriller"
+  900004: {
+    id: 900004, title: 'The Teaspoon Heist', release_date: '2018-10-10',
+    overview: 'A crew of retired waiters plans to steal the world\'s smallest spoon.',
+    poster_path: '/teaspoon-heist.jpg', genres: [{ id: 80, name: 'Crime' }],
+  },
+  // Fantasy (movie) -> our "Sci-Fi"
+  900005: {
+    id: 900005, title: 'Dragon Tax Season', release_date: '2022-04-15',
+    overview: 'A dragon must file fourteen centuries of overdue returns.',
+    poster_path: '/dragon-tax.jpg', genres: [{ id: 14, name: 'Fantasy' }],
+  },
+  // Crime -> suggests Thriller; used only by the "saved genre wins" test.
+  900006: {
+    id: 900006, title: 'The Velvet Lawnmower Society', release_date: '2019-06-21',
+    overview: 'A suburban gardening club hides a long-running scheme under its hedges.',
+    poster_path: '/velvet-lawnmower.jpg', genres: [{ id: 80, name: 'Crime' }],
+  },
+  // Used by the refresh-script test: the "current" TMDB version of a stale row.
+  900010: {
+    id: 900010, title: 'Lighthouse of Spoons (Restored)', release_date: '2012-07-01',
+    overview: 'A keeper collects cutlery washed ashore and finds a map in the patterns.',
+    poster_path: '/lighthouse-spoons.jpg', genres: [{ id: 9648, name: 'Mystery' }],
+  },
+};
+const TV_DETAILS = {
+  // "Sci-Fi & Fantasy" (a TV-only id) first -> our "Sci-Fi"
+  900002: { ...SHOW_RESULT, genres: [{ id: 10765, name: 'Sci-Fi & Fantasy' }, { id: 35, name: 'Comedy' }] },
+  // Crime (TV uses the same id 80) -> our "Thriller"
+  900013: {
+    id: 900013, name: 'Pigeon Precinct', first_air_date: '2017-01-20',
+    overview: 'Pigeon detectives patrol the rooftops of a city that ignores them.',
+    poster_path: '/pigeon-precinct.jpg', genres: [{ id: 80, name: 'Crime' }],
+  },
+  900011: {
+    id: 900011, name: 'Moss Detectives', first_air_date: '2020-03-03',
+    overview: 'Lichen-based investigators solve very slow crimes.',
+    poster_path: '/moss-detectives.jpg', genres: [{ id: 9648, name: 'Mystery' }],
+  },
+};
+// Any id not listed above gets TMDB's 404, which is how "this title no longer
+// exists" looks. This id answers 500 instead, to simulate TMDB being down.
+const ERROR_ID = '900500';
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
 const server = http.createServer((req, res) => {
   const parsed = url.parse(req.url, true);
 
   if (parsed.pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('ok');
+    return;
+  }
+
+  const details = parsed.pathname.match(/^\/(movie|tv)\/(\d+)$/);
+  if (details) {
+    const [, kind, id] = details;
+    if (id === ERROR_ID) {
+      sendJson(res, 500, { status_message: 'Internal error (invented, for tests)' });
+      return;
+    }
+    const found = (kind === 'movie' ? MOVIE_DETAILS : TV_DETAILS)[id];
+    if (!found) {
+      sendJson(res, 404, { status_code: 34, status_message: 'The resource you requested could not be found.' });
+      return;
+    }
+    const { media_type, genre_ids, ...body } = found; // details responses have neither
+    sendJson(res, 200, body);
     return;
   }
 
