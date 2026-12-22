@@ -1,6 +1,7 @@
 <?php
 require 'auth.php';
 require 'db.php';
+require 'queue_rank.php';
 
 $groupId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
 if ($groupId === false || $groupId === null) {
@@ -52,7 +53,7 @@ $queueStmt = $pdo->prepare(
                FROM title_services ts
                JOIN streaming_services s ON s.service_id = ts.service_id
               WHERE ts.title_id = t.title_id) AS services,
-            COALESCE(SUM(v.value), 0) AS score,
+            " . QUEUE_SCORE_SQL . " AS score,
             MAX(CASE WHEN v.user_id = ? THEN v.value END) AS my_vote
        FROM group_titles gt
        JOIN titles t ON t.title_id = gt.title_id
@@ -62,7 +63,7 @@ $queueStmt = $pdo->prepare(
       WHERE gt.group_id = ? AND gt.status = 'queued'
       GROUP BY gt.group_title_id, gt.reason, gt.added_at, t.title_id, t.name,
                t.media_type, t.release_year, ge.name, u.username
-      ORDER BY score DESC, gt.added_at ASC"
+      ORDER BY " . QUEUE_ORDER_SQL
 );
 $queueStmt->execute([$currentUserId, $groupId]);
 $queue = $queueStmt->fetchAll();

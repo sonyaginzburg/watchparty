@@ -48,14 +48,15 @@ There is no site-wide admin role. "Owner" is per group.
    d. A confirmation page shows the saved data (with the poster for TMDB titles).
 5. **Vote.** On the group's queue each member can vote +1 or -1 per title, change their vote, or clear it. The queue is sorted by score (sum of votes), ties broken by earliest added.
 6. **Watch.** The owner marks the top title as watched. It leaves the queue and appears in the group's Watched history.
-7. **Home carousel.** A jQuery carousel shows the top-voted titles of the user's active group.
+7. **Home carousel.** For a logged-in member, the home-page slideshow shows the top 5 queued titles of their group: the `last_group` cookie's group if it is valid and they are a member, otherwise the group they joined most recently. Visitors, members in no group, and an empty queue get the static slides.
 8. **Contact Us.** Any visitor can send a message. It is emailed via PHPMailer and also saved to the database.
 
 ## 5. Pages
 
 | File | Auth | Purpose |
 |---|---|---|
-| `index.php` | public | Home page: logo, what the site is, top-picks carousel |
+| `index.php` | public | Home page: logo, what the site is, top-picks carousel (members) or static slides |
+| `queue_rank.php` | n/a | The queue's score and order (SQL fragments), shared by `group.php` and `index.php` |
 | `register.php` | public | Create account |
 | `login.php` / `logout.php` | public / member | Session login/logout |
 | `contact.php` | public | Contact Us form, sends email (PHPMailer) |
@@ -116,7 +117,11 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 
 - One stylesheet, `css/style.css`, with shared variables for colors and type.
 - Every page includes `header.php` (logo, menu), and `footer.php` (copyright, TMDB attribution).
-- **jQuery slideshow:** the Slick carousel plugin shows top-voted poster cards on the home page.
+- **jQuery slideshow:** the ResponsiveSlides plugin on the home page.
+  - **Members:** up to 5 cards for their group's top queued titles. The heading is "Top picks in \<group\>". The cards use the same ranking as `group.php`, from the shared `queue_rank.php`. Each card shows the rank, the score, and the poster (only if `poster_path` passes `tmdbIsPosterPathValid()`; it is hotlinked from `image.tmdb.org`, with the title as alt text) or else a text card with name, type, year and genre. Each card links to the group page. Cards have a fixed height (340px, 260px on phones), and long titles wrap and are clipped after 3 lines. With a single card the plugin is not started.
+  - **Fallback:** visitors, members in no group, and an empty queue see the four static image slides plus the example "ticket stub" queue in the hero. The example queue is hidden when the real carousel shows.
+  - **Privacy:** for visitors the page never opens the database.
+  - **Cookie:** a tampered or non-member `last_group` cookie is ignored.
 - **jQuery menu:** a responsive dropdown/toggle navigation menu (see ADR-0011 for the plugin decision).
 - Table styling on the group queue (zebra rows, hover, rank badge) satisfies the "experiment with formatting the table" requirement.
 
@@ -135,7 +140,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | 8 | Cookie | `last_group` set in `group.php`, used on `groups.php` / `index.php` |
 | 9 | List of data from a table | `group.php` (ranked queue), with preloaded seed data |
 | 10 | Secure login | Login protects groups, queue, add and vote pages. Logins stored in `users` (hashed). |
-| 11 | jQuery slideshow | `index.php`, Slick |
+| 11 | jQuery slideshow | `index.php`, ResponsiveSlides (members see their group's top 5 from the database) |
 | 12 | jQuery menu | `includes/menu.php` + `js/menu.js` |
 | 13 | Extras | TMDB integration, up/down voting, join codes, CSRF protection |
 

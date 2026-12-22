@@ -1008,3 +1008,131 @@ p {
 .search-more {
   margin: 1.2rem 0 0;
 }
+
+/* ---------- Home-page carousel: top picks from the member's group (index.php) ---------- */
+/* When the real carousel shows, the example queue is hidden, so the hero text
+   gets the whole row instead of leaving an empty column. */
+.hero-grid.hero-grid-single {
+  grid-template-columns: 1fr;
+}
+
+.top-picks h2 {
+  margin: 0 0 1rem;
+}
+
+/* Every card has the SAME fixed height: ResponsiveSlides stacks the slides on
+   top of each other, so cards of different heights would jump around. */
+.pick-card {
+  display: flex;
+  height: 340px;
+  overflow: hidden;              /* nothing ever spills out of the card */
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.pick-card:hover .pick-title,
+.pick-card:focus .pick-title {
+  text-decoration: underline;
+}
+
+/* Poster on the left (about 2:3, like a real poster), text on the right. The
+   width is whole pixels (340 x 2/3 = 226) so no sub-pixel sliver spills over. */
+.slideshow .rslides img.pick-poster {
+  float: none;
+  width: 226px;
+  height: 100%;
+  object-fit: cover;
+  flex: none;
+}
+
+.pick-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .5rem;
+  padding: 1.5rem 2rem;
+  flex: 1 1 0;                   /* take exactly the space left next to the poster */
+  min-width: 0;                  /* lets a long title shrink instead of widening the card */
+}
+
+/* No poster: a styled text card in the top-pick colors. */
+.pick-card-text {
+  background: var(--curtain);
+  color: #fff;
+}
+
+.pick-card-text .pick-body {
+  width: 100%;
+  align-items: center;
+  text-align: center;
+}
+
+.pick-rank {
+  align-self: flex-start;
+  background: var(--butter);
+  color: var(--ink);
+  font: 800 1rem/1 var(--font-display);
+  padding: .35rem .6rem;
+  border-radius: 999px;
+}
+
+.pick-card-text .pick-rank {
+  align-self: center;
+}
+
+/* Long titles wrap and stop after 3 lines with "...". break-word only splits a
+   word that is too long to fit on a line by itself; normal words wrap whole. */
+.pick-title {
+  font: 800 1.8rem/1.15 var(--font-display);
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+  min-width: 0;                  /* in a flex column, a long word would otherwise set */
+  max-width: 100%;               /* the minimum width and push past the card edge   */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.pick-meta {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.pick-card-text .pick-meta,
+.pick-card-text .pick-score {
+  color: #FFE3E8;
+}
+
+.pick-score strong {
+  font: 800 1.6rem/1 var(--font-display);
+}
+
+.pick-card-text .pick-score strong {
+  color: var(--butter);
+}
+
+/* Phone width: a shorter card, smaller type, tighter padding. */
+@media (max-width: 560px) {
+  .pick-card {
+    height: 260px;
+  }
+  .slideshow .rslides img.pick-poster {
+    width: 120px;                /* narrower than 2:3 (cropped) so the title has room */
+  }
+  .pick-body {
+    padding: 1rem;
+    gap: .35rem;
+  }
+  .pick-title {
+    font-size: 1.25rem;
+  }
+  .pick-meta {
+    font-size: .9rem;
+  }
+  .pick-score strong {
+    font-size: 1.25rem;
+  }
+}
