@@ -7,7 +7,6 @@
         <li><a href="index.php#how">How it works</a></li>
       </ul>
     </li>
-    <li><a href="contact.php">Contact</a></li>
     <?php if (!empty($_SESSION['LoggedIn'])): ?>
       <li><a href="content.php">Members only</a></li>
       <li><a href="groups.php">Groups</a></li>

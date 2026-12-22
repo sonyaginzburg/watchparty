@@ -116,7 +116,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 ## 8. Front-end
 
 - One stylesheet, `css/style.css`, with shared variables for colors and type.
-- Every page includes `header.php` (logo, menu), and `footer.php` (copyright, TMDB attribution).
+- Every page includes `header.php` (logo, menu), and `footer.php` (copyright, the Contact link, TMDB attribution). Contact lives in the footer, not the main menu.
 - **jQuery slideshow:** the ResponsiveSlides plugin on the home page.
   - **Members:** up to 5 cards for their group's top queued titles. The heading is "Top picks in \<group\>". The cards use the same ranking as `group.php`, from the shared `queue_rank.php`. Each card shows the rank, the score, and the poster (only if `poster_path` passes `tmdbIsPosterPathValid()`; it is hotlinked from `image.tmdb.org`, with the title as alt text) or else a text card with name, type, year and genre. Each card links to the group page. Cards have a fixed height (340px, 260px on phones), and long titles wrap and are clipped after 3 lines. With a single card the plugin is not started.
   - **Fallback:** visitors, members in no group, and an empty queue see the four static image slides plus the example "ticket stub" queue in the hero. The example queue is hidden when the real carousel shows.
@@ -174,7 +174,8 @@ database (rebuilt from `schema.sql` and `sample_data.sql` before each run) and a
 PHP server on `127.0.0.1:8081`, so the real `watchparty` database and the Apache/XAMPP site are
 never touched. `db.php` picks its database name from the `WATCHPARTY_DB` environment variable,
 defaulting to `watchparty` so normal use is unaffected. See the "Testing" section of
-`README.md` for the commands. Contact Us is intentionally not covered yet, since it sends real
-email. TMDB is never called by the tests: a fake TMDB server (`tests/fake-tmdb-server.js`, on
+`README.md` for the commands. Submitting Contact Us is intentionally not covered, since it sends
+real email; the tests only open the page from the footer link, and skip that check when
+`config.php` does not exist (they check for the file, never read it). TMDB is never called by the tests: a fake TMDB server (`tests/fake-tmdb-server.js`, on
 `127.0.0.1:8082`) returns invented titles only, including deliberate 404s, 500s and a slow
 response, and the refresh script is tested by running it against that fake server.
