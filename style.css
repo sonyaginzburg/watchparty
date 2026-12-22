@@ -1003,3 +1003,8 @@ p {
     height: 300px;
   }
 }
+
+/* ---------- Show all / Show fewer results (search.php) ---------- */
+.search-more {
+  margin: 1.2rem 0 0;
+}

@@ -13,6 +13,8 @@ const MOVIE_RESULT = {
   overview: 'A reluctant mollusk discovers extraordinary powers and must save its tide pool.',
   poster_path: '/wonderslug-poster.jpg',
   genre_ids: [28, 12],
+  popularity: 85.2,
+  vote_count: 1200,
 };
 
 const SHOW_RESULT = {
@@ -23,7 +25,43 @@ const SHOW_RESULT = {
   overview: 'Bureaucrats in a fantasy kingdom process magical paperwork with mixed results.',
   poster_path: '/parchment-office.png',
   genre_ids: [35],
+  popularity: 40.5,
+  vote_count: 300,
 };
+
+// Search relevance fixtures (all invented). Listed in "TMDB's order", which is
+// deliberately NOT popularity order, so the tests can tell the two apart.
+// Filter: keep if vote_count >= 25 OR popularity >= 20.
+function movie(id, title, popularity, voteCount, extra = {}) {
+  return { id, media_type: 'movie', title, release_date: '2010-01-01', overview: `${title} (invented).`, poster_path: null, popularity, vote_count: voteCount, ...extra };
+}
+function tv(id, name, popularity, voteCount) {
+  return { id, media_type: 'tv', name, first_air_date: '2010-01-01', overview: `${name} (invented).`, poster_path: null, popularity, vote_count: voteCount };
+}
+const MANY_RESULTS = [
+  movie(910001, 'Cobblestone Orchestra', 60, 900),   // kept
+  movie(910002, 'Murmur of the Bog', 2.1, 3),        // obscure
+  tv(910003, 'Lantern Keepers', 35, 150),            // kept
+  { id: 910004, media_type: 'person', name: 'Invented Person', popularity: 99, vote_count: 0 }, // never shown
+  movie(910005, 'Glass Pigeons', 55, 5),             // kept: popular, few votes
+  movie(910006, 'Tin Harbor', 4, 25),                // kept: exactly 25 votes, low popularity
+  movie(910007, 'Quiet Static', 1.0, 0),             // obscure
+  movie(910008, 'Invented Adult Feature', 90, 900, { adult: true }), // never shown
+  tv(910009, 'Velvet Ferry', 20, 3),                 // kept: exactly 20 popularity, few votes
+  movie(910010, 'Paper Comets', 1.5, 60),            // kept: votes only, lowest popularity of the kept ones
+  tv(910011, 'Hollow Mile', 21, 26),                 // kept
+  movie(910012, 'Saffron Tunnel', 40, 80),           // kept
+  movie(910013, 'Dusty Ledger', 0.5, 2),             // obscure
+  movie(910014, 'Brass Meadow', 22, 50),             // kept
+  tv(910015, 'Kettle Island', 45, 200),              // kept, but 11th once ZzzzMany moves up -> cut
+  movie(910016, 'ZzzzMany', 30, 100),                // kept; exact match for the query "zzzzmany"
+];
+// Every result is obscure, so the filter would leave nothing -> fallback.
+const ALL_OBSCURE_RESULTS = [
+  movie(920001, 'Lint Collector', 1.2, 4),
+  tv(920002, 'Puddle Patrol', 3.3, 1),
+  movie(920003, 'Faint Humming', 0.8, 0),
+];
 
 // Details endpoints (/movie/:id and /tv/:id), the shape TMDB returns for one
 // title: full genre objects instead of genre_ids. All invented.
@@ -125,6 +163,16 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ results: [MOVIE_RESULT] }));
       }, 6000);
+      return;
+    }
+
+    if (query.includes('zzzzmany')) {
+      sendJson(res, 200, { results: MANY_RESULTS });
+      return;
+    }
+
+    if (query.includes('zzzzallobscure')) {
+      sendJson(res, 200, { results: ALL_OBSCURE_RESULTS });
       return;
     }
 

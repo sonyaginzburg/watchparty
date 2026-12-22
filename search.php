@@ -18,11 +18,26 @@ if ($requestedGroupId !== false && $requestedGroupId !== null
 
 $manualLink = 'add_title.php' . ($groupId !== null ? ('?group=' . $groupId) : '');
 
+// Builds a link back to this search, with or without all=1.
+function searchUrl($query, $groupId, $all) {
+    $params = ['q' => $query];
+    if ($groupId !== null) {
+        $params['group'] = $groupId;
+    }
+    if ($all) {
+        $params['all'] = 1;
+    }
+    return 'search.php?' . http_build_query($params);
+}
+
 $query    = trim((string) ($_GET['q'] ?? ''));
 $searched = ($query !== '');
+$showAll  = (($_GET['all'] ?? '') === '1');   // "Show all results": no relevance filter
 
-$message = null;  // friendly fallback text, shown with the manual-entry link
-$results = [];
+$message  = null;  // friendly fallback text, shown with the manual-entry link
+$results  = [];
+$hidden   = false; // some results were filtered out or cut off
+$fellBack = false; // nothing well known matched, so everything is shown
 
 if ($searched) {
     if (mb_strlen($query) < 2) {
@@ -38,14 +53,16 @@ if ($searched) {
             $message = "You're searching too fast. Please wait a moment and try again.";
         } else {
             $_SESSION['tmdb_rate']['count']++;
-            $search = tmdbSearch($query);
+            $search = tmdbSearch($query, $showAll);
 
             if (!$search['ok']) {
                 $message = "We couldn't reach TMDB right now.";
             } elseif (!$search['results']) {
                 $message = 'No results for "' . $query . '".';
             } else {
-                $results = $search['results'];
+                $results  = $search['results'];
+                $hidden   = $search['hidden'];
+                $fellBack = $search['fell_back'];
             }
         }
     }
@@ -73,6 +90,11 @@ include 'header.php';
         <p><a class="btn btn-small" href="<?php echo e($manualLink); ?>">Add it manually</a></p>
       </div>
     <?php elseif ($results): ?>
+      <?php if ($fellBack): ?>
+        <div class="notice notice-warn search-fallback" role="status">
+          <p>No well-known matches, showing everything TMDB found.</p>
+        </div>
+      <?php endif; ?>
       <div class="search-results">
         <?php foreach ($results as $result): ?>
           <?php
@@ -99,6 +121,12 @@ include 'header.php';
           </div>
         <?php endforeach; ?>
       </div>
+
+      <?php if ($showAll): ?>
+        <p class="search-more"><a href="<?php echo e(searchUrl($query, $groupId, false)); ?>">Show fewer results</a></p>
+      <?php elseif ($hidden): ?>
+        <p class="search-more"><a href="<?php echo e(searchUrl($query, $groupId, true)); ?>">Show all results</a></p>
+      <?php endif; ?>
     <?php endif; ?>
   </div>
 </section>

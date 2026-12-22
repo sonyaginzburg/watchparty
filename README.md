@@ -3,6 +3,12 @@
 Movie and show search uses [TMDB](https://www.themoviedb.org/). The API read token goes in
 `config.php` as `'tmdb_token'` (that file is not committed). The browser never sees the token.
 
+- Search shows well-known titles first: by default a result needs at least 25 TMDB votes or a
+  TMDB popularity of at least 20 (`TMDB_MIN_VOTES`, `TMDB_MIN_POPULARITY` at the top of
+  `tmdb.php`), and at most 10 are shown (`TMDB_MAX_RESULTS`). Results keep TMDB's order, except
+  that an exact title match moves to the top. If nothing well known matches, everything TMDB
+  found is shown with a note. "Show all results" (`search.php?all=1`) lists all of them (up to
+  20); it counts toward the search rate limit like any search.
 - Searching (`search.php`) and adding a title picked from search (`add_title.php?tmdb_id=...`)
   are the only pages that call TMDB. When a title is picked, the server fetches its details from
   TMDB again (for the prefilled form and again on save), so only `tmdb_id` and `media_type` come

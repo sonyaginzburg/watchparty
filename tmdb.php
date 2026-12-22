@@ -4,6 +4,19 @@
 // logged. Any failure (missing token, network error, bad status, bad JSON)
 // returns a plain ['ok' => false] instead of a raw error.
 
+// Search relevance. TMDB search returns lots of obscure titles (a handful of
+// votes, almost nobody looking at them) that crowd out the one you want. By
+// default a result is kept only if it is reasonably well known:
+//   TMDB_MIN_VOTES       - at least this many TMDB user votes, OR
+//   TMDB_MIN_POPULARITY  - at least this TMDB "popularity" score (TMDB's own
+//                          measure of recent interest; new releases score high
+//                          before they have many votes, so they still show).
+//   TMDB_MAX_RESULTS     - show at most this many results by default.
+// "Show all results" (search.php?all=1) skips the filter and the cap.
+const TMDB_MIN_VOTES      = 25;
+const TMDB_MIN_POPULARITY = 20;
+const TMDB_MAX_RESULTS    = 10;
+
 function tmdbCredentials() {
     $token = getenv('WATCHPARTY_TMDB_TOKEN');
     $base  = getenv('WATCHPARTY_TMDB_BASE') ?: 'https://api.themoviedb.org/3';
@@ -82,8 +95,14 @@ function tmdbRequest($path, array $query, &$httpStatus = null) {
 }
 
 // Normalizes TMDB's combined movie/TV search into our own shape. Returns
-// ['ok' => true, 'results' => [...]] or ['ok' => false, 'results' => []].
-function tmdbSearch($query) {
+//   ['ok' => true, 'results' => [...], 'hidden' => bool, 'fell_back' => bool]
+//   ['ok' => false, 'results' => [], 'hidden' => false, 'fell_back' => false]
+// hidden:    some results were left out (search.php then offers "Show all results")
+// fell_back: nothing passed the relevance filter, so the unfiltered list is shown
+// $showAll = true skips the filter and returns everything TMDB sent (up to 20).
+function tmdbSearch($query, $showAll = false) {
+    $failed = ['ok' => false, 'results' => [], 'hidden' => false, 'fell_back' => false];
+
     $data = tmdbRequest('/search/multi', [
         'query'         => $query,
         'include_adult' => 'false',
@@ -91,13 +110,16 @@ function tmdbSearch($query) {
     ]);
 
     if ($data === false || !isset($data['results']) || !is_array($data['results'])) {
-        return ['ok' => false, 'results' => []];
+        return $failed;
     }
 
     $results = [];
     foreach ($data['results'] as $item) {
-        if (empty($item['id'])) {
+        if (!is_array($item) || empty($item['id'])) {
             continue;
+        }
+        if (($item['adult'] ?? false) === true) {
+            continue; // never show adult titles, even if TMDB sends one
         }
 
         $mediaTypeRaw = $item['media_type'] ?? null;
@@ -134,10 +156,49 @@ function tmdbSearch($query) {
             'release_year' => $year,
             'overview'     => is_string($item['overview'] ?? null) ? $item['overview'] : '',
             'poster_path'  => $posterPath,
+            'popularity'   => is_numeric($item['popularity'] ?? null) ? (float) $item['popularity'] : 0.0,
+            'vote_count'   => is_numeric($item['vote_count'] ?? null) ? (int) $item['vote_count'] : 0,
         ];
     }
 
-    return ['ok' => true, 'results' => $results];
+    // 1. Relevance filter (default mode only). If it would leave nothing, show
+    //    the unfiltered list rather than an empty page.
+    $fellBack = false;
+    $kept     = $results;
+    if (!$showAll) {
+        $kept = array_values(array_filter($results, function ($r) {
+            return $r['vote_count'] >= TMDB_MIN_VOTES || $r['popularity'] >= TMDB_MIN_POPULARITY;
+        }));
+        if (!$kept && $results) {
+            $kept     = $results;
+            $fellBack = true;
+        }
+    }
+
+    // 2. Keep TMDB's own order, except that titles exactly matching the search
+    //    text (ignoring case) move to the top, still in TMDB's order.
+    $needle = mb_strtolower(trim($query));
+    $exact  = [];
+    $others = [];
+    foreach ($kept as $r) {
+        if (mb_strtolower(trim($r['name'])) === $needle) {
+            $exact[] = $r;
+        } else {
+            $others[] = $r;
+        }
+    }
+    $ordered = array_merge($exact, $others);
+
+    // 3. Cut to the maximum (default 10; "show all" is everything TMDB sent, max 20).
+    $limit = $showAll ? 20 : TMDB_MAX_RESULTS;
+    $shown = array_slice($ordered, 0, $limit);
+
+    return [
+        'ok'        => true,
+        'results'   => $shown,
+        'hidden'    => count($shown) < count($results),
+        'fell_back' => $fellBack,
+    ];
 }
 
 // TMDB genre id => one of OUR genre names (the `genres` table). Movies and TV
