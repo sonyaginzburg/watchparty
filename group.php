@@ -31,6 +31,16 @@ if (!$group) {
 
 $isOwner = ($group['role'] === 'owner');
 
+// Thumbs up / thumbs down icons for the vote buttons, drawn inline (no image
+// files, no icon library). The thumbs-down is the same path flipped upside
+// down. currentColor means CSS sets the color; aria-hidden because the button's
+// aria-label already says what it does. CSS fills the icon for my current vote.
+$thumbPath = '<path d="M3 10h4v11H3z M7 10l4-7c1.5 0 2.5 1.2 2 2.8L12 10h7c1.2 0 2 1 1.8 2.2l-1.3 7c-.2 1-1 1.8-2 1.8H7z"/>';
+$thumbSvgAttrs = 'class="vote-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"'
+               . ' stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+$thumbUpIcon   = '<svg ' . $thumbSvgAttrs . '>' . $thumbPath . '</svg>';
+$thumbDownIcon = '<svg ' . $thumbSvgAttrs . '><g transform="matrix(1 0 0 -1 0 24)">' . $thumbPath . '</g></svg>';
+
 // Remember this as a convenience only - every future read of this cookie
 // re-checks membership on the server, never trusts it alone. Set now,
 // before any HTML output (header.php is the first include that prints any).
@@ -193,10 +203,15 @@ include 'header.php';
                     <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
                     <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
                     <button type="submit" name="action" value="up"
-                      class="vote-btn vote-up <?php echo ($myVote === 1) ? 'is-active' : ''; ?>">+1</button>
+                      class="vote-btn vote-up <?php echo ($myVote === 1) ? 'is-active' : ''; ?>"
+                      aria-label="Vote up for <?php echo e($row['title_name']); ?>" title="Vote up"
+                      aria-pressed="<?php echo ($myVote === 1) ? 'true' : 'false'; ?>"><?php echo $thumbUpIcon; ?></button>
                     <button type="submit" name="action" value="down"
-                      class="vote-btn vote-down <?php echo ($myVote === -1) ? 'is-active' : ''; ?>">-1</button>
-                    <button type="submit" name="action" value="clear" class="vote-btn vote-clear">Clear</button>
+                      class="vote-btn vote-down <?php echo ($myVote === -1) ? 'is-active' : ''; ?>"
+                      aria-label="Vote down for <?php echo e($row['title_name']); ?>" title="Vote down"
+                      aria-pressed="<?php echo ($myVote === -1) ? 'true' : 'false'; ?>"><?php echo $thumbDownIcon; ?></button>
+                    <button type="submit" name="action" value="clear" class="vote-btn vote-clear"
+                      aria-label="Clear my vote for <?php echo e($row['title_name']); ?>">Clear</button>
                   </form>
                 </td>
                 <?php if ($isOwner): ?>

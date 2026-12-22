@@ -17,10 +17,67 @@ test.describe('queue ranking (group 1, read-only)', () => {
     await login(page, 'maya', 'watchparty123');
     await page.goto('/group.php?id=1');
 
-    const rows = page.locator('.data-table tbody tr');
-    await expect(rows.nth(0).locator('.vote-up')).toHaveClass(/is-active/);   // Parasite: maya +1
-    await expect(rows.nth(1).locator('.vote-up')).toHaveClass(/is-active/);   // Everything Everywhere: maya +1
-    await expect(rows.nth(2).locator('.vote-down')).toHaveClass(/is-active/); // Severance: maya -1
+    const up = (name) => page.getByRole('button', { name: `Vote up for ${name}`, exact: true });
+    const down = (name) => page.getByRole('button', { name: `Vote down for ${name}`, exact: true });
+
+    // Parasite: maya +1
+    await expect(up('Parasite')).toHaveClass(/is-active/);
+    await expect(up('Parasite')).toHaveAttribute('aria-pressed', 'true');
+    await expect(down('Parasite')).toHaveAttribute('aria-pressed', 'false');
+    // Everything Everywhere: maya +1
+    await expect(up('Everything Everywhere All at Once')).toHaveClass(/is-active/);
+    // Severance: maya -1
+    await expect(down('Severance')).toHaveClass(/is-active/);
+    await expect(down('Severance')).toHaveAttribute('aria-pressed', 'true');
+    await expect(up('Severance')).toHaveAttribute('aria-pressed', 'false');
+    await expect(up('Severance')).not.toHaveClass(/is-active/);
+  });
+
+  test('every queued title has thumbs up / down buttons with accessible names and tooltips', async ({ page }) => {
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/group.php?id=1');
+
+    for (const name of ['Parasite', 'Everything Everywhere All at Once', 'Severance']) {
+      const up = page.getByRole('button', { name: `Vote up for ${name}`, exact: true });
+      const down = page.getByRole('button', { name: `Vote down for ${name}`, exact: true });
+      const clear = page.getByRole('button', { name: `Clear my vote for ${name}`, exact: true });
+
+      await expect(up).toHaveAttribute('type', 'submit');
+      await expect(up).toHaveAttribute('title', 'Vote up');
+      await expect(up.locator('svg.vote-icon')).toHaveCount(1);
+      await expect(down).toHaveAttribute('type', 'submit');
+      await expect(down).toHaveAttribute('title', 'Vote down');
+      await expect(down.locator('svg.vote-icon')).toHaveCount(1);
+      await expect(clear).toHaveText('Clear');
+      // The stored values are unchanged: the buttons still submit action=up / action=down.
+      await expect(up).toHaveAttribute('value', 'up');
+      await expect(down).toHaveAttribute('value', 'down');
+    }
+    // No old "+1" / "-1" text buttons left.
+    await expect(page.locator('.vote-form button', { hasText: /^[+-]1$/ })).toHaveCount(0);
+  });
+
+  test('the icon for my current vote is filled, the other is an outline', async ({ page }) => {
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/group.php?id=1');
+
+    const fillOf = (loc) => loc.locator('svg.vote-icon').evaluate((el) => getComputedStyle(el).fill);
+    const up = page.getByRole('button', { name: 'Vote up for Parasite', exact: true });
+    const down = page.getByRole('button', { name: 'Vote down for Parasite', exact: true });
+    expect(await fillOf(up)).not.toBe('none'); // maya voted up: solid thumb
+    expect(await fillOf(down)).toBe('none');   // outline only
+  });
+
+  test('vote buttons are at least 44x44 px on a phone-width screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 740 });
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/group.php?id=1');
+
+    for (const label of ['Vote up for Parasite', 'Vote down for Parasite', 'Clear my vote for Parasite']) {
+      const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 
@@ -63,23 +120,53 @@ test.describe('voting', () => {
     await login(page, 'sam', 'popcorn42');
     await page.goto('/group.php?id=2');
 
-    await page.locator('.vote-up').first().click();
+    const up = page.getByRole('button', { name: 'Vote up for Severance', exact: true });
+    const down = page.getByRole('button', { name: 'Vote down for Severance', exact: true });
+    const clear = page.getByRole('button', { name: 'Clear my vote for Severance', exact: true });
+
+    await up.click();
     await expect(page).toHaveURL(/group\.php\?id=2/);
     await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
-    await expect(page.locator('.vote-up').first()).toHaveClass(/is-active/);
+    await expect(up).toHaveClass(/is-active/);
+    await expect(up).toHaveAttribute('aria-pressed', 'true');
 
     // Clicking "up" again must update the one vote row, not add a second.
-    await page.locator('.vote-up').first().click();
+    await up.click();
     await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
 
-    await page.locator('.vote-down').first().click();
+    await down.click();
     await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('-1');
-    await expect(page.locator('.vote-down').first()).toHaveClass(/is-active/);
+    await expect(down).toHaveClass(/is-active/);
+    await expect(down).toHaveAttribute('aria-pressed', 'true');
+    await expect(up).toHaveAttribute('aria-pressed', 'false');
 
-    await page.locator('.vote-clear').first().click();
+    await clear.click();
     await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
-    await expect(page.locator('.vote-up').first()).not.toHaveClass(/is-active/);
-    await expect(page.locator('.vote-down').first()).not.toHaveClass(/is-active/);
+    await expect(up).not.toHaveClass(/is-active/);
+    await expect(down).not.toHaveClass(/is-active/);
+    await expect(up).toHaveAttribute('aria-pressed', 'false');
+    await expect(down).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('thumbs up / down from another member adds to the score (+1, then -1 from a second member)', async ({ page }) => {
+    // Group 2, Severance (seeded with no votes): jordan up -> 1, sam down -> 0,
+    // then both clear, so the seed state is restored.
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/group.php?id=2');
+    await page.getByRole('button', { name: 'Vote up for Severance', exact: true }).click();
+    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
+
+    await login(page, 'sam', 'popcorn42');
+    await page.goto('/group.php?id=2');
+    await page.getByRole('button', { name: 'Vote down for Severance', exact: true }).click();
+    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0'); // +1 and -1
+    await page.getByRole('button', { name: 'Clear my vote for Severance', exact: true }).click();
+    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
+
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/group.php?id=2');
+    await page.getByRole('button', { name: 'Clear my vote for Severance', exact: true }).click();
+    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
   });
 });
 

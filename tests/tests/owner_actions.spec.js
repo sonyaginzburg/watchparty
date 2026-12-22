@@ -38,6 +38,11 @@ function rowFor(page, groupTitleId) {
   return page.locator('tr').filter({ has: page.locator(`input[name="group_title_id"][value="${groupTitleId}"]`) });
 }
 
+// The thumbs-up button, found by its accessible name ("Vote up for <title>").
+function voteUp(page, titleName) {
+  return page.getByRole('button', { name: `Vote up for ${titleName}`, exact: true }).click();
+}
+
 function queueTable(page) {
   return page.locator('h2:has-text("Queue") ~ .table-scroll');
 }
@@ -58,13 +63,13 @@ test('owner marks a title watched: leaves the queue, appears in Watched with a d
   const idC = await addTitle(page, groupId, nameC);
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, idB).locator('.vote-up').click();
+  await voteUp(page, nameB);
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, idC).locator('.vote-up').click();
+  await voteUp(page, nameC);
 
   await login(page, 'jordan', 'movienight');
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, idC).locator('.vote-up').click(); // C: 2, B: 1, A: 0
+  await voteUp(page, nameC); // C: 2, B: 1, A: 0
 
   await login(page, 'sam', 'popcorn42');
   await page.goto(`/group.php?id=${groupId}`);
@@ -178,7 +183,7 @@ test('a vote on a watched entry is rejected (403) and the score does not change'
   const titleId = await addTitle(page, groupId, titleName);
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, titleId).locator('.vote-up').click(); // score becomes 1
+  await voteUp(page, titleName); // score becomes 1
   await rowFor(page, titleId).locator('button:has-text("Mark watched")').click(); // frozen at 1
 
   const csrf = await getCsrf(page);

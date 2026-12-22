@@ -61,7 +61,7 @@ There is no site-wide admin role. "Owner" is per group.
 | `login.php` / `logout.php` | public / member | Session login/logout |
 | `contact.php` | public | Contact Us form, sends email (PHPMailer) |
 | `groups.php` | member | List my groups; create or join a group |
-| `group.php?id=` | member of group | The queue, ranked by votes, with vote buttons; Watched history |
+| `group.php?id=` | member of group | The queue, ranked by votes, with thumbs-up / thumbs-down vote buttons (inline SVG; your current vote is filled) and Clear; Watched history |
 | `search.php` | member | TMDB search results (well-known titles by default, `?all=1` for everything) |
 | `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB |
 | `tmdb.php` | n/a | Server-side TMDB helper: search, one-title details, genre mapping |

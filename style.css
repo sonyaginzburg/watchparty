@@ -1136,3 +1136,57 @@ p {
     font-size: 1.25rem;
   }
 }
+
+/* ---------- Thumbs up / thumbs down vote buttons (group.php) ---------- */
+.vote-form {
+  flex-wrap: nowrap;             /* keep the three buttons on one line; the table scrolls on phones */
+  align-items: center;
+}
+
+.vote-btn.vote-up,
+.vote-btn.vote-down {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: none;
+}
+
+.vote-btn.vote-clear {
+  min-height: 40px;
+  flex: none;
+}
+
+.vote-icon {
+  display: block;
+  pointer-events: none;          /* clicks always land on the button itself */
+}
+
+/* My current vote: the existing green/red button, plus a solid (filled) thumb. */
+.vote-btn.is-active .vote-icon {
+  fill: currentColor;
+}
+
+.vote-btn:hover {
+  border-color: var(--ink);
+}
+
+/* Keep the site's focus ring visible on the small square buttons. */
+.vote-btn:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Phone widths: tap targets at least 44 x 44 px. */
+@media (max-width: 640px) {
+  .vote-btn.vote-up,
+  .vote-btn.vote-down {
+    width: 44px;
+    height: 44px;
+  }
+  .vote-btn.vote-clear {
+    min-height: 44px;
+  }
+}
