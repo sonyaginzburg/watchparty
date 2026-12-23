@@ -133,6 +133,9 @@ include 'header.php';
       <h1><?php echo e($group['name']); ?></h1>
       <span class="join-code">Join code: <?php echo e($group['join_code']); ?></span>
 
+      <?php /* The main action on this page: full-size button, first in line. */ ?>
+      <a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
+
       <?php if ($isOwner): ?>
         <?php if ($confirmNewCode): ?>
           <span class="actions">
@@ -149,8 +152,6 @@ include 'header.php';
           <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&confirm_newcode=1">New join code</a>
         <?php endif; ?>
       <?php endif; ?>
-
-      <a class="btn btn-small" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
     </div>
 
     <?php if ($actionNotice === 'watched'): ?>
@@ -163,7 +164,10 @@ include 'header.php';
 
     <h2>Queue</h2>
     <?php if (!$queue): ?>
-      <p class="empty-state">Nothing queued yet. <a href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a> to get started.</p>
+      <div class="empty-queue">
+        <p class="empty-state">Nothing queued yet. Search for a title to add.</p>
+        <p><a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a></p>
+      </div>
     <?php else: ?>
       <div class="table-scroll">
         <table class="data-table">

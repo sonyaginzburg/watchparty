@@ -16,7 +16,7 @@ test.describe('search results', () => {
     await page.goto('/search.php?q=zzzznoresults');
 
     await expect(page.locator('.notice-warn')).toContainText('No results for');
-    await expect(page.locator('a:has-text("Add it manually")')).toHaveAttribute('href', 'add_title.php');
+    await expect(page.locator('.notice-warn a:has-text("Add it manually")')).toHaveAttribute('href', 'add_title.php');
   });
 
   test('a TMDB 500 shows the friendly fallback with the manual link', async ({ page }) => {
@@ -24,7 +24,7 @@ test.describe('search results', () => {
     await page.goto('/search.php?q=zzzzerror500');
 
     await expect(page.locator('.notice-warn')).toContainText("couldn't reach TMDB");
-    await expect(page.locator('a:has-text("Add it manually")')).toBeVisible();
+    await expect(page.locator('.notice-warn a:has-text("Add it manually")')).toBeVisible();
   });
 
   test('a slow TMDB response times out and shows the friendly fallback', async ({ page }) => {
@@ -115,8 +115,8 @@ test.describe('search relevance', () => {
       'Dusty Ledger', 'Brass Meadow', 'Kettle Island',
     ]); // 16 minus the person and the adult title
     await expect(page.locator('a:has-text("Show all results")')).toHaveCount(0);
-    // Choosing still carries the group.
-    await expect(page.locator('.search-card a:has-text("Choose this one")').first())
+    // Choosing still carries the group (the button now names it: "Add to <group>").
+    await expect(page.locator('.search-card .search-card-body a.btn').first())
       .toHaveAttribute('href', `add_title.php?tmdb_id=910016&media_type=movie&group=${groupId}`);
 
     await page.click('a:has-text("Show fewer results")');
@@ -161,7 +161,7 @@ test.describe('?group= preselect', () => {
     await login(page, 'maya', 'watchparty123'); // not a member of group 2 (Apartment 4B)
     await page.goto('/search.php?group=2&q=zzzznoresults');
 
-    await expect(page.locator('a:has-text("Add it manually")')).toHaveAttribute('href', 'add_title.php');
+    await expect(page.locator('.notice-warn a:has-text("Add it manually")')).toHaveAttribute('href', 'add_title.php');
   });
 });
 
@@ -198,6 +198,6 @@ test.describe('missing token', () => {
 
     await page.goto('http://127.0.0.1:8083/search.php?q=anything');
     await expect(page.locator('.notice-warn')).toContainText("couldn't reach TMDB");
-    await expect(page.locator('a:has-text("Add it manually")')).toBeVisible();
+    await expect(page.locator('.notice-warn a:has-text("Add it manually")')).toBeVisible();
   });
 });

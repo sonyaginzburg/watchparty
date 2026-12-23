@@ -3,18 +3,32 @@ require 'auth.php';
 require 'db.php';
 require 'tmdb.php';
 
-// Only let ?group= preselect a group I'm actually a member of (same check
-// add_title.php already uses) - otherwise ignore it silently, no error.
-$stmt = $pdo->prepare('SELECT group_id FROM group_members WHERE user_id = ?');
+// My groups (id => name), for the "Adding to" line and its dropdown.
+$stmt = $pdo->prepare(
+    'SELECT g.group_id, g.name
+       FROM watch_groups g
+       JOIN group_members gm ON gm.group_id = g.group_id
+      WHERE gm.user_id = ?
+      ORDER BY g.name'
+);
 $stmt->execute([$currentUserId]);
-$myGroupIds = array_map('strval', array_column($stmt->fetchAll(), 'group_id'));
-
-$requestedGroupId = filter_input(INPUT_GET, 'group', FILTER_VALIDATE_INT);
-$groupId = null;
-if ($requestedGroupId !== false && $requestedGroupId !== null
-    && in_array((string) $requestedGroupId, $myGroupIds, true)) {
-    $groupId = $requestedGroupId;
+$myGroups = [];
+foreach ($stmt->fetchAll() as $g) {
+    $myGroups[(int) $g['group_id']] = $g['name'];
 }
+
+// Which group will a title be added to? ?group= wins, then the last_group
+// cookie. Either one counts only if it is a whole number AND one of my groups
+// (the same rule used everywhere); anything else is ignored silently.
+$groupId = null;
+foreach ([$_GET['group'] ?? null, $_COOKIE['last_group'] ?? null] as $candidate) {
+    $candidateId = filter_var($candidate, FILTER_VALIDATE_INT);
+    if ($candidateId !== false && $candidateId !== null && isset($myGroups[$candidateId])) {
+        $groupId = $candidateId;
+        break;
+    }
+}
+$groupName = ($groupId !== null) ? $myGroups[$groupId] : null;
 
 $manualLink = 'add_title.php' . ($groupId !== null ? ('?group=' . $groupId) : '');
 
@@ -39,7 +53,8 @@ $results  = [];
 $hidden   = false; // some results were filtered out or cut off
 $fellBack = false; // nothing well known matched, so everything is shown
 
-if ($searched) {
+// In no group: there is nowhere to add a title, so don't search TMDB at all.
+if ($searched && $myGroups) {
     if (mb_strlen($query) < 2) {
         $message = 'Type at least 2 characters to search.';
     } else {
@@ -72,8 +87,46 @@ include 'header.php';
 ?>
 <section class="page">
   <div class="wrap">
-    <h1>Find a title</h1>
+    <h1>Find a title to add</h1>
+
+    <?php if (!$myGroups): ?>
+      <div class="notice notice-warn" role="status">
+        <p>Join or create a group first, then you can add titles.</p>
+        <p><a class="btn btn-small" href="groups.php">Go to your groups</a></p>
+      </div>
+    <?php else: ?>
     <p>Search TMDB for a movie or show to add to your group's list.</p>
+
+    <?php /* Where will the title go? "change"/"choose" opens a small group picker
+             that reloads this same search for the chosen group (no JavaScript). */ ?>
+    <div class="adding-to">
+      <p>
+        <strong>Adding to:</strong>
+        <?php if ($groupName !== null): ?>
+          <span class="adding-to-group"><?php echo e($groupName); ?></span>
+        <?php else: ?>
+          <span class="adding-to-none">no group chosen yet</span>
+        <?php endif; ?>
+      </p>
+      <details class="adding-to-change">
+        <summary><?php echo ($groupName !== null) ? 'change' : 'choose'; ?></summary>
+        <form action="search.php" method="get" class="adding-to-form">
+          <?php if ($query !== ''): ?>
+            <input type="hidden" name="q" value="<?php echo e($query); ?>">
+          <?php endif; ?>
+          <?php if ($showAll): ?>
+            <input type="hidden" name="all" value="1">
+          <?php endif; ?>
+          <label for="group-picker">Group</label>
+          <select id="group-picker" name="group">
+            <?php foreach ($myGroups as $id => $name): ?>
+              <option value="<?php echo (int) $id; ?>" <?php echo ($id === $groupId) ? 'selected' : ''; ?>><?php echo e($name); ?></option>
+            <?php endforeach; ?>
+          </select>
+          <input class="btn btn-small btn-ghost" type="submit" value="Use this group">
+        </form>
+      </details>
+    </div>
 
     <form action="search.php" method="get" class="form">
       <?php if ($groupId !== null): ?>
@@ -83,6 +136,7 @@ include 'header.php';
       <input type="text" id="q" name="q" required value="<?php echo e($query); ?>">
       <input class="btn" type="submit" value="Search">
     </form>
+    <p class="manual-link">Can't find it? <a href="<?php echo e($manualLink); ?>">Add it manually.</a></p>
 
     <?php if ($message): ?>
       <div class="notice notice-warn" role="status">
@@ -116,7 +170,12 @@ include 'header.php';
                 <?php echo ($result['media_type'] === 'show') ? 'TV show' : 'Movie'; ?><?php echo $result['release_year'] ? ', ' . e($result['release_year']) : ''; ?>
               </p>
               <p class="search-overview"><?php echo e(mb_strimwidth($result['overview'], 0, 220, '…')); ?></p>
-              <a class="btn btn-small" href="<?php echo e($chooseUrl); ?>">Choose this one</a>
+              <?php if ($groupName !== null): ?>
+                <a class="btn btn-small" href="<?php echo e($chooseUrl); ?>"
+                   aria-label="<?php echo e('Add ' . $result['name'] . ' to ' . $groupName); ?>">Add to <?php echo e($groupName); ?></a>
+              <?php else: ?>
+                <a class="btn btn-small" href="<?php echo e($chooseUrl); ?>">Choose this one</a>
+              <?php endif; ?>
             </div>
           </div>
         <?php endforeach; ?>
@@ -127,7 +186,9 @@ include 'header.php';
       <?php elseif ($hidden): ?>
         <p class="search-more"><a href="<?php echo e(searchUrl($query, $groupId, true)); ?>">Show all results</a></p>
       <?php endif; ?>
+      <p class="manual-link">Can't find it? <a href="<?php echo e($manualLink); ?>">Add it manually.</a></p>
     <?php endif; ?>
+    <?php endif; /* in at least one group */ ?>
   </div>
 </section>
 <?php include 'footer.php'; ?>

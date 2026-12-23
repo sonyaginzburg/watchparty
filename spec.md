@@ -42,8 +42,8 @@ There is no site-wide admin role. "Owner" is per group.
 2. **Create a group.** Name it; the system generates a join code. The creator becomes owner and a member.
 3. **Join a group.** Enter a join code. The user becomes a member.
 4. **Add a title.**
-   a. Search TMDB by name (`search.php`) and see results with posters.
-   b. "Choose this one" opens the add form prefilled from TMDB: poster, name, type, year and overview are shown read-only. The genre is a dropdown of our genres (plus "No genre"). If the title is already in the catalog with a genre, that saved genre is preselected; otherwise it is preselected from TMDB's genres when one maps. The member picks the group, can change the genre, and fills in streaming services and "why should we watch it?".
+   a. Search TMDB by name (`search.php`, "Find a title" in the menu or "Add a title" on a group page) and see results with posters. Search is the main way to add; manual entry is a quieter "Can't find it? Add it manually." link. The page shows "Adding to: <group>": `?group=` if it is one of the member's groups, otherwise the `last_group` cookie if valid, otherwise "no group chosen yet", with a small picker to change it. A member in no group is told to join or create a group first and gets no search.
+   b. "Add to <group>" (or "Choose this one" when no group is known) opens the add form prefilled from TMDB: poster, name, type, year and overview are shown read-only. The genre is a dropdown of our genres (plus "No genre"). If the title is already in the catalog with a genre, that saved genre is preselected; otherwise it is preselected from TMDB's genres when one maps. The member picks the group, can change the genre, and fills in streaming services and "why should we watch it?".
    c. If TMDB has no match, is unreachable, or the chosen title can't be loaded, use manual entry (name, year, type, genre, and so on).
    d. A confirmation page shows the saved data (with the poster for TMDB titles).
 5. **Vote.** On the group's queue each member can vote +1 or -1 per title, change their vote, or clear it. The queue is sorted by score (sum of votes), ties broken by earliest added.
@@ -61,9 +61,10 @@ There is no site-wide admin role. "Owner" is per group.
 | `login.php` / `logout.php` | public / member | Session login/logout |
 | `contact.php` | public | Contact Us form, sends email (PHPMailer) |
 | `groups.php` | member | List my groups; create or join a group |
-| `group.php?id=` | member of group | The queue, ranked by votes, with thumbs-up / thumbs-down vote buttons (inline SVG; your current vote is filled) and Clear; Watched history |
-| `search.php` | member | TMDB search results (well-known titles by default, `?all=1` for everything) |
-| `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB |
+| `group.php?id=` | member of group | Main "Add a title" button (opens `search.php?group=`); the queue, ranked by votes, with thumbs-up / thumbs-down vote buttons (inline SVG; your current vote is filled) and Clear; Watched history |
+| `search.php` | member | "Find a title to add": shows which group you're adding to, TMDB search results (well-known titles by default, `?all=1` for everything), and a link to manual entry |
+| `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB. Not in the menu: reached from search results, the manual link, or by URL |
+| `titles_all.php` | member | All titles: every title on at least one group's list, once each, A-Z; title info only (no groups, members or notes) |
 | `tmdb.php` | n/a | Server-side TMDB helper: search, one-title details, genre mapping |
 | `tmdb_refresh_stale.php` | command line only | Re-fetches TMDB titles older than 5 months (refuses web requests) |
 | `add_title_confirm.php` | member | Confirmation page that displays saved data |

@@ -16,7 +16,8 @@ const GENRE = { Action: '1', Comedy: '3', Drama: '5', Mystery: '7', SciFi: '9', 
 
 async function pickFromSearch(page, groupId, query, cardIndex = 0) {
   await page.goto(`/search.php?group=${groupId}&q=${encodeURIComponent(query)}`);
-  await page.locator('.search-card a:has-text("Choose this one")').nth(cardIndex).click();
+  // With a group the button reads "Add to <group>", without one "Choose this one".
+  await page.locator('.search-card .search-card-body a.btn').nth(cardIndex).click();
   await expect(page).toHaveURL(/add_title\.php\?/);
 }
 

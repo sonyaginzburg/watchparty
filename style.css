@@ -1190,3 +1190,93 @@ p {
     min-height: 44px;
   }
 }
+
+/* ---------- Search is the main way to add a title (search.php, group.php) ---------- */
+/* "Adding to: <group> (change)" above the search box. */
+/* The sentence and the "(change)" toggle flow as one line of text. When the
+   toggle is opened, the picker form (a block) starts on its own line at the
+   left edge, lined up under "Adding to". */
+.adding-to {
+  margin: 1rem 0 0;
+}
+
+.adding-to p,
+.adding-to-change,
+.adding-to-change summary {
+  display: inline;
+  margin: 0 .5rem 0 0;
+}
+
+.adding-to-group {
+  font-weight: 700;
+}
+
+.adding-to-none {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.adding-to-change summary {
+  list-style: none;              /* no disclosure triangle: it reads as "(change)" */
+  cursor: pointer;
+  color: var(--curtain);
+  text-decoration: underline;
+  font-size: .95rem;
+}
+
+.adding-to-change summary::-webkit-details-marker {
+  display: none;
+}
+
+.adding-to-change summary::before {
+  content: "(";
+}
+
+.adding-to-change summary::after {
+  content: ")";
+}
+
+.adding-to-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .6rem;
+}
+
+.adding-to-form label {
+  font-weight: 600;
+}
+
+.adding-to-form select {
+  font: inherit;
+  padding: .35rem .5rem;
+  max-width: 100%;
+}
+
+/* "Can't find it? Add it manually.": deliberately quieter than the search
+   button and the result buttons - a plain, small, muted text line. */
+.manual-link {
+  margin: .9rem 0 0;
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.manual-link a {
+  color: var(--muted);
+}
+
+.manual-link a:hover {
+  color: var(--ink);
+}
+
+/* group.php: "Add a title" is the main action (full-size button). */
+.empty-queue p {
+  margin: 0 0 .8rem;
+}
+
+/* group.php: room between the header (whose buttons can wrap onto a second
+   line, e.g. the owner's "New join code") and the Queue heading. */
+.group-header {
+  margin-bottom: 2rem;
+}

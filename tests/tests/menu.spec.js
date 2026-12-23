@@ -1,6 +1,7 @@
 // The main menu (menu.php + the slimmenu jQuery plugin).
 // Logged out: Home, Log in.
-// Logged in:  Home, Groups, Titles (Find a title / Add a title / All titles), Members, Log out (name).
+// Logged in:  Home, Groups, Titles (Find a title / All titles), Members, Log out (name).
+// "Add a title" is not in the menu: titles are added from search (or the group page).
 const { test, expect } = require('@playwright/test');
 const { login } = require('../helpers/users');
 
@@ -13,7 +14,7 @@ const LOGGED_IN = [
   ['Members', 'content.php'], ['Log out (jordan)', 'logout.php'],
 ];
 const TITLES_SUBMENU = [
-  ['Find a title', 'search.php'], ['Add a title', 'add_title.php'], ['All titles', 'titles_all.php'],
+  ['Find a title', 'search.php'], ['All titles', 'titles_all.php'],
 ];
 
 // The top-level items, as [text, href] pairs.
@@ -38,7 +39,7 @@ test.describe('menu items', () => {
     }
   });
 
-  test('logged in: exactly Home, Groups, Titles, Members, Log out (name); Titles has the three links', async ({ page }) => {
+  test('logged in: exactly Home, Groups, Titles, Members, Log out (name); Titles has the two links', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
     for (const p of ['/index.php', '/groups.php', '/group.php?id=1']) {
       await page.goto(p);
@@ -49,7 +50,8 @@ test.describe('menu items', () => {
         .toEqual(TITLES_SUBMENU);
       await expect(page.locator('#navigation > li > ul')).toHaveCount(1); // only Titles has a submenu
 
-      for (const gone of ['Explore', 'Register', 'Members only', 'Log in', 'Contact']) {
+      await expect(page.locator('#navigation a[href="add_title.php"]')).toHaveCount(0);
+      for (const gone of ['Explore', 'Register', 'Members only', 'Log in', 'Contact', 'Add a title']) {
         await expect(page.locator('#navigation')).not.toContainText(gone);
       }
     }
@@ -106,8 +108,9 @@ test.describe('slimmenu: desktop', () => {
 
     await titles.hover();
     await expect(submenu).toBeVisible();
-    await submenu.getByRole('link', { name: 'Add a title', exact: true }).click();
-    await expect(page).toHaveURL(/add_title\.php$/);
+    await expect(submenu.locator('a')).toHaveCount(2);
+    await submenu.getByRole('link', { name: 'Find a title', exact: true }).click();
+    await expect(page).toHaveURL(/search\.php$/);
   });
 });
 
@@ -144,6 +147,7 @@ test.describe('slimmenu: phone width', () => {
     await expect(submenu).toBeHidden();
     await titles.locator('> .sub-toggle').click();
     await expect(submenu).toBeVisible();
+    await expect(submenu.locator('a')).toHaveCount(2);
     for (const [name] of TITLES_SUBMENU) {
       await expect(submenu.getByRole('link', { name, exact: true })).toBeVisible();
     }

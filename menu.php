@@ -6,7 +6,6 @@
       <li><a href="titles_all.php">Titles</a>
         <ul>
           <li><a href="search.php">Find a title</a></li>
-          <li><a href="add_title.php">Add a title</a></li>
           <li><a href="titles_all.php">All titles</a></li>
         </ul>
       </li>
