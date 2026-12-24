@@ -37,8 +37,9 @@ test.describe('confirmation page links', () => {
 
     await page.goto(confirmUrl);
     const addAnotherLink = page.locator('a:has-text("Add another title")');
-    await expect(addAnotherLink).toHaveAttribute('href', 'add_title.php');
+    // "Add another title" goes to search (the main way to add), for the same group.
+    await expect(addAnotherLink).toHaveAttribute('href', `search.php?group=${groupId}`);
     await addAnotherLink.click();
-    await expect(page).toHaveURL(/add_title\.php$/);
+    await expect(page).toHaveURL(new RegExp(`search\\.php\\?group=${groupId}$`));
   });
 });

@@ -96,14 +96,15 @@ test.describe('access control', () => {
     await login(page, 'maya', 'watchparty123');
 
     await page.goto('/group.php?id=999');
-    await expect(page).toHaveURL(/groups\.php\?denied=1/);
-    const noticeForMissing = await page.locator('.error-box').innerText();
+    await expect(page).toHaveURL(/groups\.php$/);
+    const noticeForMissing = await page.locator('.flash.notice-warn').innerText();
 
     // Apartment 4B (group 2): maya is never a member of it in the seed data.
     await page.goto('/group.php?id=2');
-    await expect(page).toHaveURL(/groups\.php\?denied=1/);
-    const noticeForNotMine = await page.locator('.error-box').innerText();
+    await expect(page).toHaveURL(/groups\.php$/);
+    const noticeForNotMine = await page.locator('.flash.notice-warn').innerText();
 
+    expect(noticeForMissing).toBe("You don't have access to that group.");
     expect(noticeForMissing).toBe(noticeForNotMine);
   });
 
@@ -208,7 +209,7 @@ test.describe('vote.php rejects invalid requests', () => {
     const response = await page.request.post('/vote.php', {
       form: { group_title_id: '4', action: 'up' }, // no csrf field at all
     });
-    expect(response.url()).toMatch(/groups\.php\?expired=1/);
+    expect(response.url()).toMatch(/groups\.php$/);
     const body = await response.text();
     expect(body).toContain('session expired');
 
@@ -223,7 +224,7 @@ test.describe('vote.php rejects invalid requests', () => {
     const response = await page.request.post('/vote.php', {
       form: { csrf: 'not-the-real-token', group_title_id: '4', action: 'up' },
     });
-    expect(response.url()).toMatch(/groups\.php\?expired=1/);
+    expect(response.url()).toMatch(/groups\.php$/);
     const body = await response.text();
     expect(body).toContain('session expired');
 

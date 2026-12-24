@@ -2,6 +2,7 @@
 require 'auth.php';
 require 'db.php';
 require 'join_code.php';
+require_once 'flash.php';
 
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
@@ -9,15 +10,6 @@ if (empty($_SESSION['csrf'])) {
 
 $errors = [];
 $old = ['group_name' => '', 'join_code' => ''];
-
-// group.php sends you back here (never revealing whether the group id was
-// bad or just not yours) when you try to open a group you don't belong to.
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && isset($_GET['denied'])) {
-    $errors[] = "You don't have access to that group.";
-}
-
-// vote.php sends you back here on a stale/expired CSRF token.
-$expired = ($_SERVER['REQUEST_METHOD'] !== 'POST' && isset($_GET['expired']));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
@@ -77,7 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$errors) {
                 $_SESSION['csrf'] = bin2hex(random_bytes(16));
-                header('Location: groups.php?created=' . $newGroupId);
+                flash('Group "' . $groupName . '" created. Share join code ' . $joinCode . ' with your friends.');
+                header('Location: groups.php');
                 exit;
             }
         }
@@ -90,12 +83,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$errors) {
-            $find = $pdo->prepare('SELECT group_id FROM watch_groups WHERE join_code = ?');
+            $find = $pdo->prepare('SELECT group_id, name FROM watch_groups WHERE join_code = ?');
             $find->execute([$joinCode]);
             $found = $find->fetch();
 
             if (!$found) {
-                $errors[] = 'No group found with that code.';
+                // Same wording whatever the reason: it never says whether a group exists.
+                $errors[] = "That join code didn't work. Check it with the person who shared it.";
             } else {
                 $groupId = (int) $found['group_id'];
 
@@ -113,7 +107,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         )->execute([$groupId, $currentUserId, 'member']);
 
                         $_SESSION['csrf'] = bin2hex(random_bytes(16));
-                        header('Location: groups.php?joined=' . $groupId);
+                        flash('You joined ' . $found['name'] . '.');
+                        header('Location: groups.php');
                         exit;
                     } catch (PDOException $ex) {
                         error_log('groups.php join: ' . $ex->getMessage());
@@ -152,21 +147,9 @@ if ($lastGroupId !== false && $lastGroupId !== null) {
     }
 }
 
-// After create/join we redirect here with ?created= or ?joined=<group_id>.
-// Only show the notice (and the join code) if that id is one of MY groups -
-// otherwise changing the number in the URL could leak another group's code.
-$notice = null;
-$noticeGroup = null;
-if (isset($_GET['created']) || isset($_GET['joined'])) {
-    $noticeGroupId = (int) ($_GET['created'] ?? $_GET['joined']);
-    foreach ($myGroups as $group) {
-        if ((int) $group['group_id'] === $noticeGroupId) {
-            $notice = isset($_GET['created']) ? 'created' : 'joined';
-            $noticeGroup = $group;
-            break;
-        }
-    }
-}
+// Notices after create/join (and "no access" / "session expired" from other
+// pages) arrive as a one-time flash, shown by header.php. Nothing in the URL,
+// so there is no id to change to peek at another group's code.
 
 include 'header.php';
 ?>
@@ -174,23 +157,6 @@ include 'header.php';
   <div class="wrap narrow">
     <h1>Your groups</h1>
     <p>Create a group for your friends, or join one with a code they share with you.</p>
-
-    <?php if ($notice === 'created' && $noticeGroup): ?>
-      <div class="notice notice-success" role="status">
-        <p>Group "<?php echo e($noticeGroup['name']); ?>" created! Share join code
-           <strong><?php echo e($noticeGroup['join_code']); ?></strong> with your friends.</p>
-      </div>
-    <?php elseif ($notice === 'joined' && $noticeGroup): ?>
-      <div class="notice notice-success" role="status">
-        <p>You joined "<?php echo e($noticeGroup['name']); ?>"!</p>
-      </div>
-    <?php endif; ?>
-
-    <?php if ($expired): ?>
-      <div class="notice notice-warn" role="status">
-        <p>Your session expired. Please try again.</p>
-      </div>
-    <?php endif; ?>
 
     <?php if ($continueGroup): ?>
       <p><a href="group.php?id=<?php echo (int) $continueGroup['group_id']; ?>">Continue where you left off: <?php echo e($continueGroup['name']); ?></a></p>

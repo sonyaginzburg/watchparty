@@ -2,6 +2,7 @@
 require 'auth.php';
 require 'db.php';
 require 'join_code.php';
+require_once 'flash.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: groups.php');
@@ -11,7 +12,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 // A stale/forged token or an expired session isn't an attack attempt worth
 // a 403 for - just send the person back with a friendly nudge to try again.
 if (!hash_equals($_SESSION['csrf'] ?? '', (string) ($_POST['csrf'] ?? ''))) {
-    header('Location: groups.php?expired=1');
+    flash('Your session expired. Please try again.', 'warn');
+    header('Location: groups.php');
     exit;
 }
 
@@ -32,8 +34,9 @@ if ($action === 'watch' || $action === 'remove') {
     // Must be the OWNER of the group that owns this row, not just a member.
     // Removing additionally requires the row to still be queued - a watched
     // entry can never be removed, so that case gets the same 403.
-    $sql = "SELECT gt.group_id
+    $sql = "SELECT gt.group_id, t.name AS title_name
               FROM group_titles gt
+              JOIN titles t ON t.title_id = gt.title_id
               JOIN group_members gm ON gm.group_id = gt.group_id
              WHERE gt.group_title_id = ? AND gm.user_id = ? AND gm.role = 'owner'";
     if ($action === 'remove') {
@@ -56,13 +59,15 @@ if ($action === 'watch' || $action === 'remove') {
             "UPDATE group_titles SET status = 'watched', watched_at = NOW()
               WHERE group_title_id = ? AND status = 'queued'"
         )->execute([$groupTitleId]);
-        header('Location: group.php?id=' . $groupId . '&watched=1');
+        flash('Marked ' . $row['title_name'] . ' as watched.');
+        header('Location: group.php?id=' . $groupId);
         exit;
     }
 
     // remove - votes cascade via the FK; the titles catalog row is untouched.
     $pdo->prepare('DELETE FROM group_titles WHERE group_title_id = ?')->execute([$groupTitleId]);
-    header('Location: group.php?id=' . $groupId . '&removed=1');
+    flash('Removed ' . $row['title_name'] . ' from the queue.');
+    header('Location: group.php?id=' . $groupId);
     exit;
 }
 
@@ -87,6 +92,7 @@ if ($action === 'new_code') {
         try {
             $pdo->prepare('UPDATE watch_groups SET join_code = ? WHERE group_id = ?')
                 ->execute([$newCode, $groupId]);
+            flash('New join code created: ' . $newCode . '.');
             break;
         } catch (PDOException $ex) {
             if ($ex->getCode() !== '23000') {
@@ -96,7 +102,7 @@ if ($action === 'new_code') {
         }
     }
 
-    header('Location: group.php?id=' . $groupId . '&newcode=1');
+    header('Location: group.php?id=' . $groupId);
     exit;
 }
 

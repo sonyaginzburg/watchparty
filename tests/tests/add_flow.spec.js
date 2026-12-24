@@ -17,7 +17,7 @@ async function registerAndLogin(page) {
   await page.fill('#password', password);
   await page.fill('#confirm', password);
   await page.click('input[type="submit"]');
-  await expect(page).toHaveURL(/login\.php\?registered=1/);
+  await expect(page).toHaveURL(/login\.php$/);
   await login(page, username, password);
   return username;
 }

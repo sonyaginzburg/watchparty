@@ -4,6 +4,7 @@ require 'db.php';
 
 // Short helper: makes text safe to print inside HTML.
 function e($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+require_once 'flash.php';
 
 // Already logged in? No need to register.
 if (!empty($_SESSION['LoggedIn'])) {
@@ -64,7 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $insert->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT), 'user']);
 
             $_SESSION['csrf'] = bin2hex(random_bytes(16));       // fresh token
-            header('Location: login.php?registered=1');          // Post/Redirect/Get: no double submit
+            flash('Account created. You can log in now.');      // shown once on login.php
+            header('Location: login.php');                       // Post/Redirect/Get: no double submit
             exit;
         } catch (PDOException $ex) {
             // 23000 = duplicate key: someone grabbed the name a split second ago.

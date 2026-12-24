@@ -8,6 +8,7 @@ $config = require 'config.php';
 function e($text) {
     return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
 }
+require_once 'flash.php';
 function postText($key) {
     $value = $_POST[$key] ?? '';
     return is_string($value) ? trim($value) : '';
@@ -87,7 +88,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($messageId) {
             // 2. Try to email it to the administrator.
-            $sent = sendContactEmail($config, $old['name'], $old['email'], $old['subject'], $old['message']);
+            //    The Playwright test servers set WATCHPARTY_MAIL_OFF=1, so tests never send real email.
+            $sent = (getenv('WATCHPARTY_MAIL_OFF') === '1')
+                ? false
+                : sendContactEmail($config, $old['name'], $old['email'], $old['subject'], $old['message']);
 
             // 3. Remember whether the email went out.
             if ($sent) {
@@ -95,14 +99,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([$messageId]);
             }
 
-            // Back to the page with a message (so a refresh can't send it twice).
-            header('Location: contact.php?status=' . ($sent ? 'sent' : 'saved'));
+            // Back to the page with a one-time notice (so a refresh can't send it twice).
+            if ($sent) {
+                flash('Thanks! Your message was sent. We will reply to the email address you gave us.');
+            } else {
+                flash('We saved your message, but the email could not be sent right now. We will still see it, so there is no need to send it again.', 'warn');
+            }
+            header('Location: contact.php');
             exit;
         }
     }
 }
-
-$status = $_GET['status'] ?? '';
 
 include 'header.php';
 ?>
@@ -110,16 +117,6 @@ include 'header.php';
   <div class="wrap narrow">
     <h1>Contact us</h1>
     <p>Have a comment or a question? Send it to us and we will get back to you.</p>
-
-    <?php if ($status === 'sent'): ?>
-      <div class="notice notice-success" role="status">
-        <p><strong>Thanks! Your message was sent.</strong> We will reply to the email address you gave us.</p>
-      </div>
-    <?php elseif ($status === 'saved'): ?>
-      <div class="notice notice-warn" role="status">
-        <p><strong>We saved your message, but the email could not be sent right now.</strong> We will still see it, so there is no need to send it again.</p>
-      </div>
-    <?php endif; ?>
 
     <?php if ($errors): ?>
       <div class="error-box" role="alert">

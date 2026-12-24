@@ -29,7 +29,7 @@ test.describe('register', () => {
     await page.fill('#password', password);
     await page.fill('#confirm', password);
     await page.click('input[type="submit"]');
-    await expect(page).toHaveURL(/login\.php\?registered=1/);
+    await expect(page).toHaveURL(/login\.php$/);
 
     // Same person, different case on both fields.
     await page.goto('/register.php');
@@ -54,8 +54,8 @@ test.describe('register', () => {
     await page.fill('#password', password);
     await page.fill('#confirm', password);
     await page.click('input[type="submit"]');
-    await expect(page).toHaveURL(/login\.php\?registered=1/);
-    await expect(page.locator('.notice-success')).toContainText('Account created');
+    await expect(page).toHaveURL(/login\.php$/);
+    await expect(page.locator('.flash.notice-success')).toHaveText('Account created. You can log in now.');
 
     await login(page, username, password);
     await expect(page.locator('body')).toContainText('You are logged in');
@@ -80,8 +80,8 @@ test.describe('logout', () => {
   test('ends the session and the menu reverts', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
     await page.goto('/logout.php');
-    await expect(page).toHaveURL(/login\.php\?out=1/);
-    await expect(page.locator('.notice-success')).toContainText('logged out');
+    await expect(page).toHaveURL(/login\.php$/);
+    await expect(page.locator('.flash.notice-success')).toHaveText('You have been logged out.');
     await expect(page.locator('.site-nav')).toContainText('Log in');
     await expect(page.locator('.site-nav')).not.toContainText('Log out');
   });

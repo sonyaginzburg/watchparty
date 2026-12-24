@@ -28,7 +28,7 @@ test.describe('not setting the cookie', () => {
   test('a group I am not in does not set last_group', async ({ page, context }) => {
     await login(page, 'maya', 'watchparty123');
     await page.goto('/group.php?id=2'); // Apartment 4B - not maya's group
-    await expect(page).toHaveURL(/groups\.php\?denied=1/);
+    await expect(page).toHaveURL(/groups\.php$/);
 
     expect(await getCookie(context, 'last_group')).toBeNull();
   });
@@ -36,7 +36,7 @@ test.describe('not setting the cookie', () => {
   test('a non-existent group does not set last_group', async ({ page, context }) => {
     await login(page, 'maya', 'watchparty123');
     await page.goto('/group.php?id=999');
-    await expect(page).toHaveURL(/groups\.php\?denied=1/);
+    await expect(page).toHaveURL(/groups\.php$/);
 
     expect(await getCookie(context, 'last_group')).toBeNull();
   });

@@ -33,14 +33,18 @@ include 'header.php';
 <section class="page">
   <div class="wrap narrow">
     <?php if ($row): ?>
+      <?php /* "Added X to <group>." arrives as a one-time flash above this heading. */ ?>
       <h1>Thanks, <?php echo e($currentUsername); ?>!</h1>
-      <p class="lede">Your title was added to <strong><?php echo e($row['group_name']); ?></strong>. Here is what we saved:</p>
+      <p class="lede">Here is what we saved:</p>
 
       <?php if ($row['poster_path']): ?>
         <img class="confirm-poster" src="https://image.tmdb.org/t/p/w342<?php echo e($row['poster_path']); ?>" alt="">
       <?php endif; ?>
 
       <dl class="summary">
+        <dt>Group</dt>
+        <dd><?php echo e($row['group_name']); ?></dd>
+
         <dt>Title</dt>
         <dd><?php echo e($row['title_name']); ?></dd>
 
@@ -68,7 +72,7 @@ include 'header.php';
 
       <div class="actions">
         <a class="btn" href="group.php?id=<?php echo (int) $row['group_id']; ?>">Back to the queue</a>
-        <a class="btn" href="add_title.php">Add another title</a>
+        <a class="btn" href="search.php?group=<?php echo (int) $row['group_id']; ?>">Add another title</a>
         <a class="btn btn-ghost" href="titles_all.php">See all titles</a>
       </div>
     <?php else: ?>

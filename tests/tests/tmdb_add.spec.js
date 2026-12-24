@@ -272,7 +272,8 @@ test.describe('saving a TMDB pick', () => {
   // has its own "forged genre_id is rejected" test above.
   test('forged title fields in the POST are ignored: everything is re-fetched from TMDB', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
-    const groupId = await createGroup(page, `TMDB Forged ${Date.now()}`);
+    // (The group name must not contain "Forged": the confirmation page shows it.)
+    const groupId = await createGroup(page, `TMDB Tamper Check ${Date.now()}`);
 
     await pickFromSearch(page, groupId, 'wonderslug', 0);
     await page.evaluate(() => {

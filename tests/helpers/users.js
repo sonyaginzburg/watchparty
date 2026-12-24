@@ -26,8 +26,19 @@ async function createGroup(page, name) {
   await page.goto('/groups.php');
   await page.fill('#group_name', name);
   await page.click('input[value="Create group"]');
-  const match = page.url().match(/created=(\d+)/);
-  return Number(match[1]);
+  // The redirect carries no id (the notice is a one-time flash), so read it
+  // from that group's "Open" link in the "Your groups" table. Names are unique
+  // per test (they include a timestamp); match the whole cell text exactly.
+  const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+  const row = page.locator('tbody tr').filter({ has: page.locator('td strong', { hasText: exact }) });
+  const href = await row.locator('a[href^="group.php?id="]').getAttribute('href');
+  return Number(href.match(/id=(\d+)/)[1]);
 }
 
-module.exports = { uniqueUsername, login, createGroup };
+// The join code from the "Group "X" created. Share join code ABC123 ..." flash.
+async function createdJoinCode(page) {
+  const text = await page.locator('.flash').innerText();
+  return text.match(/Share join code ([A-Z0-9]+) with/)[1];
+}
+
+module.exports = { uniqueUsername, login, createGroup, createdJoinCode };

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { login, createGroup } = require('../helpers/users');
+const { login, createGroup, createdJoinCode } = require('../helpers/users');
 const { queryTestDb } = require('../helpers/db');
 
 // Creates a brand-new group (sam = owner) and has jordan join it by code, so
@@ -8,7 +8,7 @@ const { queryTestDb } = require('../helpers/db');
 async function setupGroup(page, name) {
   await login(page, 'sam', 'popcorn42');
   const groupId = await createGroup(page, name);
-  const joinCode = await page.locator('.notice-success strong').innerText();
+  const joinCode = await createdJoinCode(page);
 
   await login(page, 'jordan', 'movienight');
   await page.goto('/groups.php');
@@ -77,8 +77,8 @@ test('owner marks a title watched: leaves the queue, appears in Watched with a d
   expect(titles).toEqual([nameC, nameB, nameA]);
 
   await rowFor(page, idB).locator('button:has-text("Mark watched")').click();
-  await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}&watched=1`));
-  await expect(page.locator('.notice-success')).toContainText('Marked as watched.');
+  await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
+  await expect(page.locator('.flash.notice-success')).toHaveText(`Marked ${nameB} as watched.`);
 
   titles = await queueTable(page).locator('tbody tr td:nth-child(2) strong').allInnerTexts();
   expect(titles).toEqual([nameC, nameA]); // B gone, A moved up, C still first
@@ -101,9 +101,9 @@ test('owner removes a title: the row and its votes are gone, but the title still
   await expect(page.locator('body')).toContainText('Remove this title?');
 
   await page.locator('button:has-text("Yes, remove")').click();
-  await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}&removed=1`));
-  await expect(page.locator('.notice-success')).toContainText('Removed from the queue.');
-  await expect(page.locator('body')).not.toContainText(titleName);
+  await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
+  await expect(page.locator('.flash.notice-success')).toHaveText(`Removed ${titleName} from the queue.`);
+  await expect(page.locator('section.page')).not.toContainText(titleName); // the flash above names it
 
   const rows = queryTestDb(`SELECT title_id FROM titles WHERE name = '${titleName}'`);
   expect(rows.length).toBe(1);
@@ -118,20 +118,20 @@ test('a new join code changes; the old code fails to join; the new one works', a
   await expect(page.locator('body')).toContainText('Replace the join code?');
 
   await page.click('button:has-text("Yes, generate new code")');
-  await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}&newcode=1`));
-  const noticeText = await page.locator('.notice-success').innerText();
-  const newCode = noticeText.match(/[A-Z0-9]{8}/)[0];
+  await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
+  const noticeText = await page.locator('.flash.notice-success').innerText();
+  const newCode = noticeText.match(/^New join code created: ([A-Z0-9]{8})\.$/)[1];
   expect(newCode).not.toBe(oldCode);
 
   await login(page, 'maya', 'watchparty123');
   await page.goto('/groups.php');
   await page.fill('#join_code', oldCode);
   await page.click('input[value="Join group"]');
-  await expect(page.locator('.error-box')).toContainText('No group found with that code.');
+  await expect(page.locator('.error-box')).toContainText("That join code didn't work.");
 
   await page.fill('#join_code', newCode);
   await page.click('input[value="Join group"]');
-  await expect(page).toHaveURL(/groups\.php\?joined=\d+/);
+  await expect(page.locator('.flash.notice-success')).toContainText('You joined');
 });
 
 test.describe('non-owners are rejected for every action', () => {
@@ -253,7 +253,8 @@ test.describe('owner_action.php rejects bad requests the same way vote.php does'
       { csrf: 'not-the-real-token', action: 'watch', group_title_id: String(titleId) },
     ]) {
       const response = await page.request.post('/owner_action.php', { form });
-      expect(response.url()).toMatch(/groups\.php\?expired=1/);
+      expect(response.url()).toMatch(/groups\.php$/);
+      expect(await response.text()).toContain('Your session expired. Please try again.');
     }
 
     await page.goto(`/group.php?id=${groupId}`);

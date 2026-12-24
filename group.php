@@ -25,7 +25,10 @@ $stmt->execute([$groupId, $currentUserId]);
 $group = $stmt->fetch();
 
 if (!$group) {
-    header('Location: groups.php?denied=1');
+    // Same message for a made-up id and a real group I'm not in.
+    require_once 'flash.php';
+    flash("You don't have access to that group.", 'warn');
+    header('Location: groups.php');
     exit;
 }
 
@@ -113,16 +116,8 @@ if ($isOwner) {
 }
 $confirmNewCode = $isOwner && isset($_GET['confirm_newcode']);
 
-// owner_action.php redirects here with one of these flags (never the code
-// itself - the notice re-reads the current join code from $group below).
-$actionNotice = null;
-if (isset($_GET['watched'])) {
-    $actionNotice = 'watched';
-} elseif (isset($_GET['removed'])) {
-    $actionNotice = 'removed';
-} elseif (isset($_GET['newcode'])) {
-    $actionNotice = 'newcode';
-}
+// owner_action.php's notices (watched, removed, new code) arrive as a
+// one-time flash, which header.php shows above the page.
 
 include 'header.php';
 ?>
@@ -153,14 +148,6 @@ include 'header.php';
         <?php endif; ?>
       <?php endif; ?>
     </div>
-
-    <?php if ($actionNotice === 'watched'): ?>
-      <div class="notice notice-success" role="status"><p>Marked as watched.</p></div>
-    <?php elseif ($actionNotice === 'removed'): ?>
-      <div class="notice notice-success" role="status"><p>Removed from the queue.</p></div>
-    <?php elseif ($actionNotice === 'newcode'): ?>
-      <div class="notice notice-success" role="status"><p>New join code: <strong><?php echo e($group['join_code']); ?></strong></p></div>
-    <?php endif; ?>
 
     <h2>Queue</h2>
     <?php if (!$queue): ?>

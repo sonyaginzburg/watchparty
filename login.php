@@ -2,14 +2,7 @@
 <section class="page">
   <div class="wrap narrow">
     <h1>Log in</h1>
-
-    <?php if (isset($_GET['out'])): ?>
-      <div class="notice notice-success" role="status"><p>You have been logged out.</p></div>
-    <?php endif; ?>
-
-    <?php if (isset($_GET['registered'])): ?>
-      <div class="notice notice-success" role="status"><p>Account created. You can log in now.</p></div>
-    <?php endif; ?>
+    <?php /* "Logged out" and "Account created" notices come as a flash (header.php). */ ?>
 
     <?php if (!empty($_SESSION['LoggedIn'])): ?>
       <p>You are already logged in as <strong><?php echo htmlspecialchars($_SESSION['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>.

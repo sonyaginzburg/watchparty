@@ -25,6 +25,7 @@ module.exports = defineConfig({
         WATCHPARTY_DB: 'watchparty_test',
         WATCHPARTY_TMDB_BASE: 'http://127.0.0.1:8082',
         WATCHPARTY_TMDB_TOKEN: 'dummy-test-token-123',
+        WATCHPARTY_MAIL_OFF: '1', // contact.php saves messages but never sends real email
       },
     },
     {
@@ -53,6 +54,7 @@ module.exports = defineConfig({
         // Defense in depth: even if the empty-token handling ever regresses,
         // this still can't reach the real TMDB - it would hit our fake server.
         WATCHPARTY_TMDB_BASE: 'http://127.0.0.1:8082',
+        WATCHPARTY_MAIL_OFF: '1',
       },
     },
   ],

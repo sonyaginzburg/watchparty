@@ -11,7 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 // A stale/forged token or an expired session isn't an attack attempt worth
 // a 403 for - just send the person back with a friendly nudge to try again.
 if (!hash_equals($_SESSION['csrf'] ?? '', (string) ($_POST['csrf'] ?? ''))) {
-    header('Location: groups.php?expired=1');
+    require_once 'flash.php';
+    flash('Your session expired. Please try again.', 'warn');
+    header('Location: groups.php');
     exit;
 }
 

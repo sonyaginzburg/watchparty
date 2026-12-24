@@ -291,6 +291,12 @@ if ($isPost && $tmdbNotice !== null) {
 
                 $pdo->commit();
 
+                // One-time notice for the confirmation page, e.g. "Added Inception to Friday Movie Night."
+                $groupNames = array_column($groups, 'name', 'group_id');
+                $savedName  = $tmdbTitle ? $tmdbTitle['name'] : $old['name'];
+                require_once 'flash.php';
+                flash('Added ' . $savedName . ' to ' . $groupNames[(int) $old['group_id']] . '.');
+
                 // Send the person to the confirmation page (so a refresh can't save it twice).
                 header('Location: add_title_confirm.php?id=' . $groupTitleId);
                 exit;

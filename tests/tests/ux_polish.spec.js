@@ -1,0 +1,187 @@
+// UX polish: one-time notices (flash), the join-code Copy button, empty
+// states, and 6-character join codes with a failed-attempt limit.
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+const { uniqueUsername, login, createGroup, createdJoinCode } = require('../helpers/users');
+const { queryTestDb } = require('../helpers/db');
+
+const flash = (page) => page.locator('.flash');
+
+async function registerUser(page) {
+  const username = uniqueUsername('ux');
+  const password = 'TestPass123';
+  await page.goto('/logout.php');
+  await page.goto('/register.php');
+  await page.fill('#username', username);
+  await page.fill('#email', `${username}@example.com`);
+  await page.fill('#password', password);
+  await page.fill('#confirm', password);
+  await page.click('input[type="submit"]');
+  return { username, password };
+}
+
+// The notice is on this page, and gone after a reload.
+async function expectShownOnce(page, text, kind = 'success') {
+  await expect(flash(page)).toHaveText(text);
+  await expect(flash(page)).toHaveClass(new RegExp(`notice-${kind}`));
+  await expect(flash(page)).toHaveAttribute('role', 'status');
+  await page.reload();
+  await expect(flash(page)).toHaveCount(0);
+}
+
+async function addManualTitle(page, groupId, name) {
+  await page.goto(`/add_title.php?group=${groupId}`);
+  await page.fill('#name', name);
+  await page.selectOption('#genre_id', '3');
+  await page.click('input[value="Add to the list"]');
+  await expect(page).toHaveURL(/add_title_confirm\.php\?id=\d+/);
+  return Number(page.url().match(/id=(\d+)/)[1]);
+}
+
+test.describe('one-time notices (flash)', () => {
+  test('create and join a group: shown once, gone after a reload', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const name = `UX Flash Group ${Date.now()}`;
+    await page.goto('/groups.php');
+    await page.fill('#group_name', name);
+    await page.click('input[value="Create group"]');
+    await expect(page).toHaveURL(/groups\.php$/);
+    const code = await createdJoinCode(page);
+    await expectShownOnce(page, `Group "${name}" created. Share join code ${code} with your friends.`);
+
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/groups.php');
+    await page.fill('#join_code', code);
+    await page.click('input[value="Join group"]');
+    await expect(page).toHaveURL(/groups\.php$/);
+    await expectShownOnce(page, `You joined ${name}.`);
+  });
+
+  test('a group name with <script> is shown as text in the created and joined notices', async ({ page }) => {
+    let ran = false;
+    page.on('dialog', async (d) => { ran = true; await d.dismiss(); });
+    const name = `<script>alert(1)</script> UX ${Date.now()}`;
+    await login(page, 'sam', 'popcorn42');
+    await page.goto('/groups.php');
+    await page.fill('#group_name', name);
+    await page.click('input[value="Create group"]');
+    await expect(flash(page)).toContainText(`Group "${name}" created.`);
+    await expect(flash(page).locator('script')).toHaveCount(0);
+    expect(await flash(page).innerHTML()).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    const code = await createdJoinCode(page);
+
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/groups.php');
+    await page.fill('#join_code', code);
+    await page.click('input[value="Join group"]');
+    await expect(flash(page)).toHaveText(`You joined ${name}.`);
+    await expect(flash(page).locator('script')).toHaveCount(0);
+    expect(ran).toBe(false);
+  });
+
+  test('mark watched, remove and new join code name what changed, once', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `UX Owner Flash ${Date.now()}`);
+    const watchName = `UX Watch Me ${Date.now()}`;
+    const removeName = `UX Remove Me ${Date.now()}`;
+    await addManualTitle(page, groupId, watchName);
+    await addManualTitle(page, groupId, removeName);
+
+    await page.goto(`/group.php?id=${groupId}`);
+    await page.locator('tr', { hasText: watchName }).locator('button:has-text("Mark watched")').click();
+    await expectShownOnce(page, `Marked ${watchName} as watched.`);
+
+    await page.locator('tr', { hasText: removeName }).locator('a:has-text("Remove")').click();
+    await page.click('button:has-text("Yes, remove")');
+    await expectShownOnce(page, `Removed ${removeName} from the queue.`);
+
+    await page.click('a:has-text("New join code")');
+    await page.click('button:has-text("Yes, generate new code")');
+    const code = queryTestDb(`SELECT join_code FROM watch_groups WHERE group_id = ${groupId}`)[0].join_code;
+    await expectShownOnce(page, `New join code created: ${code}.`);
+  });
+
+  test('adding a title: "Added X to <group>." on the confirmation page, once; the page still names the group', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const groupName = `UX Added Group ${Date.now()}`;
+    const groupId = await createGroup(page, groupName);
+    const title = `UX Added Title ${Date.now()}`;
+    await addManualTitle(page, groupId, title);
+
+    await expect(page.locator('.lede')).toHaveText('Here is what we saved:');
+    await expect(page.locator('main')).not.toContainText('Your title was added to');
+    await expectShownOnce(page, `Added ${title} to ${groupName}.`);
+    const summary = page.locator('.summary');
+    await expect(summary.locator('dt').first()).toHaveText('Group');
+    await expect(summary.locator('dd').first()).toHaveText(groupName);
+    await expect(page.locator('a:has-text("Add another title")')).toHaveAttribute('href', `search.php?group=${groupId}`);
+  });
+
+  test('register and log out: shown once on the login page; logging out while logged out shows nothing', async ({ page }) => {
+    const { username, password } = await registerUser(page);
+    await expect(page).toHaveURL(/login\.php$/);
+    await expectShownOnce(page, 'Account created. You can log in now.');
+
+    await login(page, username, password);
+    await page.goto('/logout.php');
+    await expect(page).toHaveURL(/login\.php$/);
+    await expectShownOnce(page, 'You have been logged out.');
+    await expect(page.locator('.site-nav')).not.toContainText('Log out');
+
+    await page.goto('/logout.php'); // already logged out
+    await expect(flash(page)).toHaveCount(0);
+  });
+
+  test('an expired form token: a warning notice on Your groups, once', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    await page.goto('/groups.php');
+    for (const target of ['/vote.php', '/owner_action.php']) {
+      await page.evaluate((action) => {
+        const f = document.createElement('form');
+        f.method = 'post';
+        f.action = action;
+        f.innerHTML = '<input name="csrf" value="stale"><input name="action" value="up"><input name="group_title_id" value="1">';
+        document.body.appendChild(f);
+        f.submit();
+      }, target.slice(1));
+      await expect(page).toHaveURL(/groups\.php$/);
+      await expectShownOnce(page, 'Your session expired. Please try again.', 'warn');
+    }
+  });
+
+  test('opening a group I am not in: a warning notice, once', async ({ page }) => {
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/group.php?id=2');
+    await expect(page).toHaveURL(/groups\.php$/);
+    await expectShownOnce(page, "You don't have access to that group.", 'warn');
+  });
+
+  test('contact form: the notice shows once (test servers never send real email)', async ({ page }) => {
+    // contact.php loads config.php. Only check that the file exists; never read it.
+    const hasConfig = fs.existsSync(path.join(__dirname, '..', '..', 'config.php'));
+    test.skip(!hasConfig, 'Skipped: config.php does not exist on this machine, so contact.php cannot load.');
+    // contact.php saves to contact_messages, which schema.sql does not define yet,
+    // so the rebuilt test database may not have it.
+    const hasTable = queryTestDb(
+      "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = 'watchparty_test' AND table_name = 'contact_messages'"
+    )[0].n !== '0';
+    test.skip(!hasTable, 'Skipped: the contact_messages table is not in schema.sql, so watchparty_test does not have it.');
+
+    await page.goto('/contact.php');
+    await page.fill('#name', 'UX Tester');
+    await page.fill('#email', 'ux.tester@example.com');
+    const subject = `UX flash ${Date.now()}`;
+    await page.fill('#subject', subject);
+    await page.fill('#message', 'An invented test message.');
+    await page.click('input[value="Send message"]');
+
+    await expect(page).toHaveURL(/contact\.php$/);
+    // WATCHPARTY_MAIL_OFF=1 on the test server: saved, not emailed -> the "saved" notice.
+    await expectShownOnce(page,
+      'We saved your message, but the email could not be sent right now. We will still see it, so there is no need to send it again.',
+      'warn');
+    const saved = queryTestDb(`SELECT email_sent FROM contact_messages WHERE subject = '${subject}'`);
+    expect(saved).toEqual([{ email_sent: '0' }]);
+  });
+});
