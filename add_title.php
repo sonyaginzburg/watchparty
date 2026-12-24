@@ -336,7 +336,8 @@ include 'header.php';
     <?php endif; ?>
 
     <?php if (!$groups): ?>
-      <p>You are not in any groups yet, so there is no list to add to.</p>
+      <p class="empty-state">You're not in any groups yet, so there is no list to add to.</p>
+      <p><a class="btn" href="groups.php">Create or join a group</a></p>
     <?php else: ?>
     <form action="add_title.php" method="post" class="form">
       <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">

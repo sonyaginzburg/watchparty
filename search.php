@@ -73,7 +73,7 @@ if ($searched && $myGroups) {
             if (!$search['ok']) {
                 $message = "We couldn't reach TMDB right now.";
             } elseif (!$search['results']) {
-                $message = 'No results for "' . $query . '".';
+                $message = 'No results for "' . $query . '". Check the spelling or try fewer words.';
             } else {
                 $results  = $search['results'];
                 $hidden   = $search['hidden'];

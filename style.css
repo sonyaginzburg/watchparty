@@ -1323,3 +1323,11 @@ main:has(.page .narrow) .flash-area {
 .copy-code[hidden] {
   display: none;
 }
+
+/* ---------- Home page: next step when there are no top picks to show ---------- */
+.home-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.2rem;
+}

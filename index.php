@@ -100,6 +100,19 @@ include 'header.php';
       <?php if ($continueGroup): ?>
         <p><a href="group.php?id=<?php echo (int) $continueGroup['group_id']; ?>">Back to <?php echo e($continueGroup['name']); ?></a></p>
       <?php endif; ?>
+
+      <?php /* A clear next step for the cases that only get the static slides. */ ?>
+      <?php if (empty($_SESSION['LoggedIn'])): ?>
+        <p class="home-next">
+          <a class="btn" href="register.php">Create an account</a>
+          <a href="login.php">Log in</a>
+        </p>
+      <?php elseif (!$carouselGroup): ?>
+        <p class="home-next">You're not in a group yet. <a href="groups.php">Create or join one</a>.</p>
+      <?php elseif (!$showPicks): ?>
+        <p class="home-next">Nothing queued in <?php echo e($carouselGroup['name']); ?> yet.
+          <a href="search.php?group=<?php echo (int) $carouselGroup['group_id']; ?>">Find a title to add</a>.</p>
+      <?php endif; ?>
     </div>
 
     <?php if (!$showPicks): /* the example queue; the real top picks replace it below */ ?>

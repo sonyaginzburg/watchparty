@@ -174,7 +174,7 @@ include 'header.php';
     <?php endif; ?>
 
     <?php if (!$myGroups): ?>
-      <p>You are not in any groups yet.</p>
+      <p class="empty-state">You're not in any groups yet. Create one below, or join with a code a friend shared.</p>
     <?php else: ?>
       <div class="table-scroll">
         <table class="data-table">

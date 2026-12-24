@@ -238,3 +238,65 @@ test.describe('join code Copy button (group.php)', () => {
     await context.close();
   });
 });
+
+test.describe('empty states', () => {
+  test('a member in no groups: Your groups, the add form and the home page point to a next step', async ({ page }) => {
+    const { username, password } = await registerUser(page);
+    await login(page, username, password);
+
+    await page.goto('/groups.php');
+    await expect(page.locator('.empty-state')).toHaveText(
+      "You're not in any groups yet. Create one below, or join with a code a friend shared.");
+
+    await page.goto('/add_title.php');
+    await expect(page.locator('.empty-state')).toHaveText("You're not in any groups yet, so there is no list to add to.");
+    await expect(page.getByRole('link', { name: 'Create or join a group', exact: true })).toHaveAttribute('href', 'groups.php');
+
+    await page.goto('/index.php');
+    await expect(page.locator('.home-next')).toHaveText("You're not in a group yet. Create or join one.");
+    await expect(page.locator('.home-next a')).toHaveAttribute('href', 'groups.php');
+  });
+
+  test('home page: an empty queue points to search for that group', async ({ page }) => {
+    const { username, password } = await registerUser(page);
+    await login(page, username, password);
+    const name = `UX Empty Home ${Date.now()}`;
+    const groupId = await createGroup(page, name);
+
+    await page.goto('/index.php');
+    await expect(page.locator('.home-next')).toHaveText(`Nothing queued in ${name} yet. Find a title to add.`);
+    await expect(page.locator('.home-next a')).toHaveAttribute('href', `search.php?group=${groupId}`);
+  });
+
+  test('home page: visitors get "Create an account" and "Log in"; members with top picks get no extra line', async ({ page, context }) => {
+    await page.goto('/logout.php');
+    await page.goto('/index.php');
+    await expect(page.locator('.home-next a.btn')).toHaveText('Create an account');
+    await expect(page.locator('.home-next a.btn')).toHaveAttribute('href', 'register.php');
+    await expect(page.locator('.home-next a:not(.btn)')).toHaveAttribute('href', 'login.php');
+
+    await login(page, 'maya', 'watchparty123');
+    // Other tests make maya join new, empty groups, so pin the home page to
+    // Friday Movie Night (group 1, which has queued titles) with the cookie.
+    await context.addCookies([{ name: 'last_group', value: '1', domain: '127.0.0.1', path: '/' }]);
+    await page.goto('/index.php');
+    await expect(page.locator('#top-picks-heading')).toBeVisible();
+    await expect(page.locator('.home-next')).toHaveCount(0);
+  });
+
+  test('group page: the Watched section explains what will appear there', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `UX Empty Watched ${Date.now()}`);
+    await page.goto(`/group.php?id=${groupId}`);
+    await expect(page.locator('h2:has-text("Watched") + .empty-state')).toHaveText(
+      'Nothing watched yet. When the owner marks a title as watched, it moves here.');
+  });
+
+  test('search with no results suggests what to try, plus the manual link', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    await page.goto('/search.php?group=1&q=zzzznoresults');
+    await expect(page.locator('.notice-warn p').first()).toHaveText(
+      'No results for "zzzznoresults". Check the spelling or try fewer words.');
+    await expect(page.locator('.notice-warn a:has-text("Add it manually")')).toBeVisible();
+  });
+});

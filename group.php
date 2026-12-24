@@ -246,7 +246,7 @@ include 'header.php';
 
     <h2>Watched</h2>
     <?php if (!$watched): ?>
-      <p class="empty-state">Nothing watched yet.</p>
+      <p class="empty-state">Nothing watched yet. When the owner marks a title as watched, it moves here.</p>
     <?php else: ?>
       <div class="table-scroll">
         <table class="data-table">
