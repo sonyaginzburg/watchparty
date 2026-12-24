@@ -126,7 +126,13 @@ include 'header.php';
     <p class="back-link"><a href="groups.php">&larr; All your groups</a></p>
     <div class="group-header">
       <h1><?php echo e($group['name']); ?></h1>
-      <span class="join-code">Join code: <?php echo e($group['join_code']); ?></span>
+      <span class="join-code">Join code: <code id="join-code-value"><?php echo e($group['join_code']); ?></code></span>
+      <?php if ($isOwner): ?>
+        <?php /* Hidden until the script below runs, so it never shows without JavaScript. */ ?>
+        <button type="button" class="btn btn-small btn-ghost copy-code" id="copy-code" hidden
+                aria-label="Copy join code" title="Copy join code">Copy</button>
+        <span class="copy-status" id="copy-status" aria-live="polite"></span>
+      <?php endif; ?>
 
       <?php /* The main action on this page: full-size button, first in line. */ ?>
       <a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
@@ -276,4 +282,45 @@ include 'header.php';
     <?php endif; ?>
   </div>
 </section>
+<?php if ($isOwner): ?>
+<script>
+// Copy button for the join code (owner only). Progressive enhancement: the
+// button starts hidden and only this script shows it. It uses the Clipboard
+// API; if that is missing or refused (e.g. a plain-http site), it selects the
+// code so the person can press Ctrl+C. The status text is in an aria-live
+// region, so screen readers announce "Copied!".
+(function () {
+  var button = document.getElementById('copy-code');
+  var codeEl = document.getElementById('join-code-value');
+  var status = document.getElementById('copy-status');
+  if (!button || !codeEl || !status) { return; }
+  var clearTimer = null;
+
+  function say(text) {
+    status.textContent = text;
+    clearTimeout(clearTimer);
+    clearTimer = setTimeout(function () { status.textContent = ''; }, 4000);
+  }
+
+  function selectCode() {
+    var range = document.createRange();
+    range.selectNodeContents(codeEl);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    say('Press Ctrl+C to copy the code.');
+  }
+
+  button.hidden = false;
+  button.addEventListener('click', function () {
+    var code = codeEl.textContent.trim();
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(code).then(function () { say('Copied!'); }, selectCode);
+    } else {
+      selectCode();
+    }
+  });
+})();
+</script>
+<?php endif; ?>
 <?php include 'footer.php'; ?>

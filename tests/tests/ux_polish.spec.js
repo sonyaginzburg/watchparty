@@ -185,3 +185,56 @@ test.describe('one-time notices (flash)', () => {
     expect(saved).toEqual([{ email_sent: '0' }]);
   });
 });
+
+test.describe('join code Copy button (group.php)', () => {
+  const copyButton = (page) => page.getByRole('button', { name: 'Copy join code', exact: true });
+
+  test('owner: clicking Copy puts the code on the clipboard and announces "Copied!"', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:8081' });
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `UX Copy Owner ${Date.now()}`);
+    const code = queryTestDb(`SELECT join_code FROM watch_groups WHERE group_id = ${groupId}`)[0].join_code;
+    await page.goto(`/group.php?id=${groupId}`);
+
+    const status = page.locator('#copy-status');
+    await expect(status).toHaveAttribute('aria-live', 'polite');
+    await expect(copyButton(page)).toBeVisible();
+    await expect(copyButton(page)).toHaveAttribute('type', 'button');
+    await copyButton(page).click();
+
+    await expect(status).toHaveText('Copied!');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  });
+
+  test('owner: without the Clipboard API the code is selected instead, with a hint', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `UX Copy Fallback ${Date.now()}`);
+    const code = queryTestDb(`SELECT join_code FROM watch_groups WHERE group_id = ${groupId}`)[0].join_code;
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    });
+    await page.goto(`/group.php?id=${groupId}`);
+
+    await copyButton(page).click();
+    await expect(page.locator('#copy-status')).toHaveText('Press Ctrl+C to copy the code.');
+    expect(await page.evaluate(() => window.getSelection().toString())).toBe(code);
+  });
+
+  test('members see the code but no Copy button', async ({ page }) => {
+    await login(page, 'jordan', 'movienight'); // a member, not the owner, of Friday Movie Night
+    await page.goto('/group.php?id=1');
+    await expect(page.locator('.join-code code')).toHaveText(/^[A-Z0-9]+$/);
+    await expect(page.locator('#copy-code')).toHaveCount(0);
+    await expect(page.locator('#copy-status')).toHaveCount(0);
+  });
+
+  test('without JavaScript the Copy button never appears', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await login(page, 'maya', 'watchparty123'); // owner of Friday Movie Night
+    await page.goto('/group.php?id=1');
+    await expect(page.locator('.join-code code')).toBeVisible();
+    await expect(page.locator('#copy-code')).toBeHidden();
+    await context.close();
+  });
+});

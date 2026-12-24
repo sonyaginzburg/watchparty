@@ -1304,3 +1304,22 @@ p {
 main:has(.page .narrow) .flash-area {
   max-width: 34rem;
 }
+
+/* ---------- group.php: join code Copy button (owner only, needs JavaScript) ---------- */
+.group-header .join-code code {
+  font: inherit;
+  letter-spacing: .08em;
+  color: var(--ink);
+}
+
+.copy-status {
+  color: #1B4D2F;
+  font-weight: 600;
+  font-size: .95rem;
+}
+
+
+/* .btn sets display:inline-block, which would override the hidden attribute. */
+.copy-code[hidden] {
+  display: none;
+}
