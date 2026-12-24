@@ -39,8 +39,8 @@ There is no site-wide admin role. "Owner" is per group.
 ## 4. Core user flows
 
 1. **Register / log in.** Username, email, password. Passwords stored hashed.
-2. **Create a group.** Name it; the system generates a join code. The creator becomes owner and a member.
-3. **Join a group.** Enter a join code. The user becomes a member.
+2. **Create a group.** Name it; the system generates a join code: exactly 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O/1/I), retried on the rare duplicate. The creator becomes owner and a member. The owner can copy the code with a Copy button on the group page, or replace it with **New join code**.
+3. **Join a group.** Enter a join code (trimmed, uppercased, exactly 6 letters/digits). The user becomes a member. A wrong code says only "That join code didn't work", never whether a group exists. At most 10 wrong codes per user in any 10 minutes (stored in `join_attempts`, so logging in again doesn't reset it); after that: "Too many attempts, try again in a few minutes."
 4. **Add a title.**
    a. Search TMDB by name (`search.php`, "Find a title" in the menu or "Add a title" on a group page) and see results with posters. Search is the main way to add; manual entry is a quieter "Can't find it? Add it manually." link. The page shows "Adding to: <group>": `?group=` if it is one of the member's groups, otherwise the `last_group` cookie if valid, otherwise "no group chosen yet", with a small picker to change it. A member in no group is told to join or create a group first and gets no search.
    b. "Add to <group>" (or "Choose this one" when no group is known) opens the add form prefilled from TMDB: poster, name, type, year and overview are shown read-only. The genre is a dropdown of our genres (plus "No genre"). If the title is already in the catalog with a genre, that saved genre is preselected; otherwise it is preselected from TMDB's genres when one maps. The member picks the group, can change the genre, and fills in streaming services and "why should we watch it?".
@@ -89,12 +89,13 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | `titles` | `title_id` PK, `tmdb_id` NULL, `media_type` ENUM(movie, show), `name`, `release_year`, `overview`, `poster_path`, `tmdb_synced_at` DATETIME NULL, `genre_id` NULL FK genres, UNIQUE (`media_type`, `tmdb_id`) | Shared catalog; one row per real title. TMDB movie and TV ids are separate number spaces, so the unique key includes `media_type`. `tmdb_synced_at` is when the TMDB fields were last fetched (NULL for typed-in titles). |
 | `title_services` | PK (`title_id`, `service_id`), both FK | Which services carry a title |
 | `group_titles` | `group_title_id` PK, `group_id` FK, `title_id` FK, `added_by` FK users, `reason`, `status` ENUM(queued, watched), `added_at`, `watched_at`, UNIQUE (`group_id`, `title_id`) | A title on a specific group's list |
+| `join_attempts` | `attempt_id` PK, `user_id` FK users, `attempted_at` DATETIME, KEY (`user_id`, `attempted_at`) | One row per failed join-code attempt; rows older than 10 minutes are deleted |
 | `votes` | `vote_id` PK, `group_title_id` FK, `user_id` FK, `value` TINYINT (+1/-1), `voted_at`, UNIQUE (`group_title_id`, `user_id`) | One vote per member per list entry |
 | `contact_messages` | `message_id` PK, `user_id` NULL FK, `name`, `email`, `subject`, `message`, `email_sent` BOOL, `created_at` | Audit trail for Contact Us |
 
 **Ranking query (concept):** `SUM(votes.value)` grouped by `group_title_id`, where `status = 'queued'`, ordered by score descending, then `added_at` ascending.
 
-**Seed data:** `genres` (about 10 rows), `streaming_services` (about 8 rows), and a few demo users, one group and some titles with votes so the list pages are populated on first load.
+**Seed data:** `genres` (about 10 rows), `streaming_services` (about 8 rows), demo users (maya, jordan, sam), two groups (Friday Movie Night, join code `EA7Z8J`; Apartment 4B, join code `KHZ5RA`) and some titles with votes so the list pages are populated on first load.
 
 ## 7. Key behaviors and rules
 

@@ -60,6 +60,26 @@ If your `watchparty` database was created before `tmdb_synced_at` existed, add t
 ALTER TABLE titles ADD COLUMN tmdb_synced_at DATETIME NULL DEFAULT NULL AFTER poster_path;
 ```
 
+**UX polish (6-character join codes and the join-code guessing limit):** run
+`database/upgrade_ux_polish.sql` once (phpMyAdmin, SQL tab or Import). It is safe to run again. It:
+
+- creates the `join_attempts` table (if missing), used to allow at most 10 wrong join codes per
+  user in any 10 minutes;
+- sets the demo groups' join codes: **Friday Movie Night `EA7Z8J`**, **Apartment 4B `KHZ5RA`**.
+
+Join codes are now exactly 6 characters, and the join form no longer accepts old 8-character
+codes. Any other group can get a 6-character code from its owner's **New join code** button.
+
+## Demo data
+
+`sample_data.sql` creates three members (maya / watchparty123, jordan / movienight,
+sam / popcorn42) and two groups:
+
+| Group | Owner | Join code |
+|---|---|---|
+| Friday Movie Night | maya | `EA7Z8J` |
+| Apartment 4B | jordan | `KHZ5RA` |
+
 ## Testing
 
 Automated browser tests live in `tests/` (Playwright) and are kept separate from the PHP app:

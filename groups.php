@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$errors) {
             $newGroupId = null;
 
-            // Collisions are astronomically unlikely (32^8 possible codes), but
+            // Collisions are very unlikely (31^6, about 887 million possible codes), but
             // retry a few times on a duplicate-key error rather than failing the user.
             for ($attempt = 0; $attempt < 5 && $newGroupId === null; $attempt++) {
                 $joinCode = generateJoinCode();
@@ -80,6 +80,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($joinCode === '') {
             $errors[] = 'Please enter a join code.';
+        } elseif (!isJoinCodeShaped($joinCode)) {
+            // Checked before the database, so a typo like this never counts as a failed attempt.
+            $errors[] = 'A join code is 6 letters and numbers, like K7QM4X.';
+        }
+
+        // Guessing limit: at most JOIN_ATTEMPT_LIMIT failed codes per user in the
+        // last JOIN_ATTEMPT_WINDOW_MINUTES minutes. While over it, even a correct
+        // code is refused without being looked up.
+        if (!$errors) {
+            $pdo->prepare(
+                'DELETE FROM join_attempts WHERE user_id = ? AND attempted_at < NOW() - INTERVAL ? MINUTE'
+            )->execute([$currentUserId, JOIN_ATTEMPT_WINDOW_MINUTES]);
+
+            $countFails = $pdo->prepare('SELECT COUNT(*) FROM join_attempts WHERE user_id = ?');
+            $countFails->execute([$currentUserId]);
+            if ((int) $countFails->fetchColumn() >= JOIN_ATTEMPT_LIMIT) {
+                $errors[] = 'Too many attempts, try again in a few minutes.';
+            }
         }
 
         if (!$errors) {
@@ -88,6 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $found = $find->fetch();
 
             if (!$found) {
+                // Remember the failure (for the limit above).
+                $pdo->prepare('INSERT INTO join_attempts (user_id) VALUES (?)')->execute([$currentUserId]);
                 // Same wording whatever the reason: it never says whether a group exists.
                 $errors[] = "That join code didn't work. Check it with the person who shared it.";
             } else {
@@ -222,7 +242,7 @@ include 'header.php';
       <input type="hidden" name="action" value="join">
 
       <label for="join_code">Join code</label>
-      <input type="text" id="join_code" name="join_code" maxlength="12" required
+      <input type="text" id="join_code" name="join_code" maxlength="12" required autocomplete="off" placeholder="K7QM4X"
              value="<?php echo e($old['join_code']); ?>">
 
       <input class="btn" type="submit" value="Join group">

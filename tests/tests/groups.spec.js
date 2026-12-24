@@ -12,7 +12,7 @@ test.describe('create a group', () => {
 
     await expect(page).toHaveURL(/groups\.php$/);
     await expect(page.locator('.flash.notice-success')).toContainText(`Group "${groupName}" created. Share join code`);
-    expect(await createdJoinCode(page)).toMatch(/^[A-Z0-9]{8}$/);
+    expect(await createdJoinCode(page)).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/);
   });
 
   test('a too-short name shows an error and keeps the typed text', async ({ page }) => {
@@ -42,7 +42,7 @@ test.describe('join a group', () => {
     await page.fill('#group_name', groupName);
     await page.click('input[value="Create group"]');
     const code = await createdJoinCode(page);
-    expect(code).toMatch(/^[A-Z0-9]{8}$/);
+    expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/);
 
     await page.goto('/logout.php');
     await login(page, 'maya', 'watchparty123');
@@ -58,19 +58,19 @@ test.describe('join a group', () => {
     await login(page, 'jordan', 'movienight');
     await page.goto('/groups.php');
 
-    await page.fill('#join_code', 'NOPE0000');
+    await page.fill('#join_code', 'NQPZ7W');
     await page.click('input[value="Join group"]');
 
     await expect(page.locator('.error-box')).toContainText("That join code didn't work. Check it with the person who shared it.");
-    await expect(page.locator('#join_code')).toHaveValue('NOPE0000');
+    await expect(page.locator('#join_code')).toHaveValue('NQPZ7W');
   });
 
   test('a code for a group you already belong to shows an error', async ({ page }) => {
-    // Jordan is already the owner of Apartment 4B (seeded, join code APT4BFUN).
+    // Jordan is already the owner of Apartment 4B (seeded, join code KHZ5RA).
     await login(page, 'jordan', 'movienight');
     await page.goto('/groups.php');
 
-    await page.fill('#join_code', 'APT4BFUN');
+    await page.fill('#join_code', 'KHZ5RA');
     await page.click('input[value="Join group"]');
 
     await expect(page.locator('.error-box')).toContainText("already a member");
@@ -88,7 +88,7 @@ test.describe('join-code privacy', () => {
     await page.goto('/groups.php?joined=2');
 
     await expect(page.locator('.notice-success')).toHaveCount(0);
-    await expect(page.locator('body')).not.toContainText('APT4BFUN');
+    await expect(page.locator('body')).not.toContainText('KHZ5RA');
   });
 });
 

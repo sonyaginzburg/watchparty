@@ -85,7 +85,7 @@ if ($action === 'new_code') {
         rejectAction("Forbidden: you're not the owner of that group.");
     }
 
-    // Collisions are astronomically unlikely (32^8 possible codes), but
+    // Collisions are very unlikely (31^6, about 887 million possible codes), but
     // retry a few times on a duplicate-key error rather than failing the owner.
     for ($attempt = 0; $attempt < 5; $attempt++) {
         $newCode = generateJoinCode();

@@ -7,7 +7,7 @@ CREATE DATABASE IF NOT EXISTS watchparty
 USE watchparty;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS votes, group_titles, title_services, titles,
+DROP TABLE IF EXISTS join_attempts, votes, group_titles, title_services, titles,
   streaming_services, genres, group_members, watch_groups, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -131,5 +131,18 @@ CREATE TABLE votes (
   CONSTRAINT fk_votes_gt FOREIGN KEY (group_title_id)
     REFERENCES group_titles (group_title_id) ON DELETE CASCADE,
   CONSTRAINT fk_votes_user FOREIGN KEY (user_id)
+    REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- 10. join_attempts: one row per FAILED join-code attempt (a code that matched no
+--     group), used to limit guessing: 10 failures per user in any 10 minutes.
+--     Kept in the database (not the session) so logging in again does not reset it.
+--     groups.php deletes a user's rows older than 10 minutes, so the table stays tiny.
+CREATE TABLE join_attempts (
+  attempt_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id      INT UNSIGNED NOT NULL,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (attempt_id),
+  KEY idx_join_attempts_user_time (user_id, attempted_at),
+  CONSTRAINT fk_join_attempts_user FOREIGN KEY (user_id)
     REFERENCES users (user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

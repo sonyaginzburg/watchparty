@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { uniqueUsername, login, createGroup, createdJoinCode } = require('../helpers/users');
-const { queryTestDb } = require('../helpers/db');
+const { queryTestDb, execTestDb } = require('../helpers/db');
 
 const flash = (page) => page.locator('.flash');
 
@@ -298,5 +298,100 @@ test.describe('empty states', () => {
     await expect(page.locator('.notice-warn p').first()).toHaveText(
       'No results for "zzzznoresults". Check the spelling or try fewer words.');
     await expect(page.locator('.notice-warn a:has-text("Add it manually")')).toBeVisible();
+  });
+});
+test.describe('join codes: 6 characters, friendly errors, guessing limit', () => {
+  const ALPHABET_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/; // no 0/O/1/I
+
+  async function tryCode(page, code) {
+    await page.goto('/groups.php');
+    await page.fill('#join_code', code);
+    await page.click('input[value="Join group"]');
+  }
+
+  test('new codes (on create and on "New join code") are 6 characters from the allowed alphabet', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    for (let i = 0; i < 3; i++) {
+      await page.goto('/groups.php');
+      await page.fill('#group_name', `UX Code Shape ${Date.now()} ${i}`);
+      await page.click('input[value="Create group"]');
+      expect(await createdJoinCode(page)).toMatch(ALPHABET_CODE);
+    }
+    const groupId = await createGroup(page, `UX Code Regen ${Date.now()}`);
+    await page.goto(`/group.php?id=${groupId}&confirm_newcode=1`);
+    await page.click('button:has-text("Yes, generate new code")');
+    const newCode = (await flash(page).innerText()).match(/created: (\w+)\./)[1];
+    expect(newCode).toMatch(ALPHABET_CODE);
+    expect(queryTestDb(`SELECT join_code FROM watch_groups WHERE group_id = ${groupId}`)[0].join_code).toBe(newCode);
+  });
+
+  test('the demo codes EA7Z8J and KHZ5RA join; lowercase with spaces works; FRIDAY24 is rejected', async ({ page }) => {
+    const { username, password } = await registerUser(page);
+    await login(page, username, password);
+
+    // The input allows up to 12 characters (so pasted spaces survive); the server
+    // trims and then requires exactly 6, so the old 8-character code is rejected.
+    await tryCode(page, 'FRIDAY24');
+    await expect(page.locator('.error-box')).toContainText('A join code is 6 letters and numbers, like K7QM4X.');
+
+    await tryCode(page, '  ea7z8j ');
+    await expect(flash(page)).toHaveText('You joined Friday Movie Night.');
+    await tryCode(page, 'KHZ5RA');
+    await expect(flash(page)).toHaveText('You joined Apartment 4B.');
+  });
+
+  test('wrong length or characters give a friendly error and do not count as attempts', async ({ page }) => {
+    const { username, password } = await registerUser(page);
+    await login(page, username, password);
+    const userId = queryTestDb(`SELECT user_id FROM users WHERE username = '${username}'`)[0].user_id;
+
+    for (const bad of ['ABC12', 'ABCDEFG2', 'AB-C12', 'AB C12', 'ÄBC123']) {
+      await page.goto('/groups.php');
+      // Remove the input's maxlength so the server-side check is what is tested.
+      await page.locator('#join_code').evaluate((el) => el.removeAttribute('maxlength'));
+      await page.fill('#join_code', bad);
+      await page.click('input[value="Join group"]');
+      await expect(page.locator('.error-box')).toContainText('A join code is 6 letters and numbers, like K7QM4X.');
+    }
+    expect(queryTestDb(`SELECT COUNT(*) AS n FROM join_attempts WHERE user_id = ${userId}`)[0].n).toBe('0');
+  });
+
+  test('10 wrong codes, then even the right code is refused, also after logging in again; allowed after 10 minutes', async ({ page }) => {
+    const { username, password } = await registerUser(page);
+    await login(page, username, password);
+    const userId = queryTestDb(`SELECT user_id FROM users WHERE username = '${username}'`)[0].user_id;
+
+    for (let i = 0; i < 10; i++) {
+      await tryCode(page, 'NQPZ7W');
+      await expect(page.locator('.error-box')).toContainText("That join code didn't work. Check it with the person who shared it.");
+    }
+
+    await tryCode(page, 'EA7Z8J'); // a real code, but over the limit
+    await expect(page.locator('.error-box')).toContainText('Too many attempts, try again in a few minutes.');
+    await expect(page.locator('.error-box')).not.toContainText("didn't work");
+
+    await login(page, username, password); // a new session must not reset it
+    await tryCode(page, 'EA7Z8J');
+    await expect(page.locator('.error-box')).toContainText('Too many attempts, try again in a few minutes.');
+    expect(queryTestDb(`SELECT COUNT(*) AS n FROM group_members WHERE user_id = ${userId}`)[0].n).toBe('0');
+
+    // Pretend 11 minutes passed: the window has moved on, so joining works again.
+    execTestDb(`UPDATE join_attempts SET attempted_at = NOW() - INTERVAL 11 MINUTE WHERE user_id = ${userId}`);
+    await tryCode(page, 'EA7Z8J');
+    await expect(flash(page)).toHaveText('You joined Friday Movie Night.');
+    expect(queryTestDb(`SELECT COUNT(*) AS n FROM join_attempts WHERE user_id = ${userId}`)[0].n).toBe('0'); // old rows cleaned up
+  });
+
+  test('the limit is per user: one user over the limit does not block another', async ({ page }) => {
+    const first = await registerUser(page);
+    await login(page, first.username, first.password);
+    for (let i = 0; i < 10; i++) { await tryCode(page, 'NQPZ7W'); }
+    await tryCode(page, 'KHZ5RA');
+    await expect(page.locator('.error-box')).toContainText('Too many attempts');
+
+    const second = await registerUser(page);
+    await login(page, second.username, second.password);
+    await tryCode(page, 'KHZ5RA');
+    await expect(flash(page)).toHaveText('You joined Apartment 4B.');
   });
 });

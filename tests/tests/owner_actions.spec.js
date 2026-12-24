@@ -120,7 +120,7 @@ test('a new join code changes; the old code fails to join; the new one works', a
   await page.click('button:has-text("Yes, generate new code")');
   await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
   const noticeText = await page.locator('.flash.notice-success').innerText();
-  const newCode = noticeText.match(/^New join code created: ([A-Z0-9]{8})\.$/)[1];
+  const newCode = noticeText.match(/^New join code created: ([ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6})\.$/)[1];
   expect(newCode).not.toBe(oldCode);
 
   await login(page, 'maya', 'watchparty123');

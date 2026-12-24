@@ -17,10 +17,11 @@ INSERT INTO streaming_services (service_id, name) VALUES
 (5, 'Prime Video'), (6, 'Apple TV+'), (7, 'Paramount+'), (8, 'Peacock');
 
 -- Two groups. Maya is only in the first one, so she sees one group in the form;
--- jordan and sam are in both.
+-- jordan and sam are in both. Join codes are 6 random characters from the
+-- generator's alphabet (no 0/O/1/I), picked once: EA7Z8J and KHZ5RA.
 INSERT INTO watch_groups (group_id, name, join_code, owner_id) VALUES
-(1, 'Friday Movie Night', 'FRIDAY24', 1),
-(2, 'Apartment 4B',       'APT4BFUN', 2);
+(1, 'Friday Movie Night', 'EA7Z8J', 1),
+(2, 'Apartment 4B',       'KHZ5RA', 2);
 
 INSERT INTO group_members (group_id, user_id, role) VALUES
 (1, 1, 'owner'), (1, 2, 'member'), (1, 3, 'member'),
