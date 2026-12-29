@@ -100,6 +100,20 @@ $watchedStmt = $pdo->prepare(
 $watchedStmt->execute([$groupId]);
 $watched = $watchedStmt->fetchAll();
 
+// Everyone in the group: owner first, then whoever joined earliest (user_id
+// breaks a tie). Only what the list shows is selected - never emails. This
+// runs after the membership check above, so non-members never get this far.
+$membersStmt = $pdo->prepare(
+    "SELECT u.user_id, u.username, gm.role, gm.joined_at
+       FROM group_members gm
+       JOIN users u ON u.user_id = gm.user_id
+      WHERE gm.group_id = ?
+      ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC, gm.user_id ASC"
+);
+$membersStmt->execute([$groupId]);
+$members = $membersStmt->fetchAll();
+$memberCount = count($members);
+
 // Owner-only inline confirmations, both GET-driven (no data change) and
 // both ignored silently (no error) for anyone/anything that doesn't qualify.
 $confirmRemoveId = null;
@@ -133,6 +147,7 @@ include 'header.php';
                 aria-label="Copy join code" title="Copy join code">Copy</button>
         <span class="copy-status" id="copy-status" aria-live="polite"></span>
       <?php endif; ?>
+      <a class="member-count" href="#members"><?php echo $memberCount . ($memberCount === 1 ? ' member' : ' members'); ?></a>
 
       <?php /* The main action on this page: full-size button, first in line. */ ?>
       <a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
@@ -280,6 +295,18 @@ include 'header.php';
         </table>
       </div>
     <?php endif; ?>
+
+    <h2 id="members">Members</h2>
+    <ul class="member-list">
+      <?php foreach ($members as $member): ?>
+        <li>
+          <strong class="member-name"><?php echo e($member['username']); ?></strong>
+          <?php if ($member['role'] === 'owner'): ?><span class="badge">Owner</span><?php endif; ?>
+          <?php if ((int) $member['user_id'] === $currentUserId): ?><span class="badge badge-watched">You</span><?php endif; ?>
+          <span class="member-joined">Joined <?php echo e(date('M j, Y', strtotime($member['joined_at']))); ?></span>
+        </li>
+      <?php endforeach; ?>
+    </ul>
   </div>
 </section>
 <?php if ($isOwner): ?>

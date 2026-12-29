@@ -61,7 +61,7 @@ There is no site-wide admin role. "Owner" is per group.
 | `login.php` / `logout.php` | public / member | Session login/logout |
 | `contact.php` | public | Contact Us form, sends email (PHPMailer) |
 | `groups.php` | member | List my groups; create or join a group |
-| `group.php?id=` | member of group | Main "Add a title" button (opens `search.php?group=`); the queue, ranked by votes, with thumbs-up / thumbs-down vote buttons (inline SVG; your current vote is filled) and Clear; Watched history |
+| `group.php?id=` | member of group | Main "Add a title" button (opens `search.php?group=`); the queue, ranked by votes, with thumbs-up / thumbs-down vote buttons (inline SVG; your current vote is filled) and Clear; Watched history; Members list (username, Owner badge, "You" marker, joined date; owner first, then earliest joined; never emails) with a member count in the header |
 | `search.php` | member | "Find a title to add": shows which group you're adding to, TMDB search results (well-known titles by default, `?all=1` for everything), and a link to manual entry |
 | `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB. Not in the menu: reached from search results, the manual link, or by URL |
 | `titles_all.php` | member | All titles: every title on at least one group's list, once each, A-Z; title info only (no groups, members or notes) |
