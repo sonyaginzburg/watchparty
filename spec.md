@@ -92,6 +92,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | `title_services` | PK (`title_id`, `service_id`), both FK | Which services carry a title |
 | `group_titles` | `group_title_id` PK, `group_id` FK, `title_id` FK, `added_by` FK users, `reason`, `status` ENUM(queued, watched), `added_at`, `watched_at`, UNIQUE (`group_id`, `title_id`) | A title on a specific group's list |
 | `join_attempts` | `attempt_id` PK, `user_id` FK users, `attempted_at` DATETIME, KEY (`user_id`, `attempted_at`) | One row per failed join-code attempt; rows older than 10 minutes are deleted |
+| `login_attempts` | `attempt_id` PK, `username`, `ip_address`, `attempted_at` DATETIME, KEY (`username`, `ip_address`, `attempted_at`), KEY (`ip_address`, `attempted_at`) | One row per failed login (no FK: the username may not exist); rows older than 10 minutes are deleted |
 | `votes` | `vote_id` PK, `group_title_id` FK, `user_id` FK, `value` TINYINT (+1/-1), `voted_at`, UNIQUE (`group_title_id`, `user_id`) | One vote per member per list entry |
 | `contact_messages` | `message_id` PK, `user_id` NULL FK, `name`, `email`, `subject`, `message`, `email_sent` BOOL, `created_at` | Audit trail for Contact Us |
 
@@ -101,7 +102,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 
 ## 7. Key behaviors and rules
 
-- **Authentication:** PHP sessions, `password_hash` / `password_verify`, session ID regenerated on login. Pages marked member require login; otherwise redirect to `login.php`.
+- **Authentication:** PHP sessions, `password_hash` / `password_verify`, session ID regenerated on login. At most 10 failed logins per username and IP address, and 50 per IP address, in any 10 minutes (stored in `login_attempts`); after that even the right password is refused with "Too many failed logins. Please wait a few minutes and try again.", whether or not the username exists. Pages marked member require login; otherwise redirect to `login.php`.
 - **Authorization:** every group page and action checks that the user belongs to that group. The owner check is applied to mark-watched, remove and regenerate-code.
 - **Voting:** value must be +1 or -1; a repeat vote updates the existing row (upsert on the unique key). A member can retract their vote.
 - **TMDB:** the API token lives in `config.php` (not committed). PHP calls TMDB server-side; the browser never sees the token. The site shows TMDB's required attribution in the footer.

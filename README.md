@@ -70,6 +70,10 @@ ALTER TABLE titles ADD COLUMN tmdb_synced_at DATETIME NULL DEFAULT NULL AFTER po
 Join codes are now exactly 6 characters, and the join form no longer accepts old 8-character
 codes. Any other group can get a 6-character code from its owner's **New join code** button.
 
+**Failed-login limit:** run `database/upgrade_login_attempts.sql` once (phpMyAdmin, SQL tab or
+Import). It is safe to run again. It creates the `login_attempts` table (if missing). Logging in
+does not work until this table exists.
+
 ## Demo data
 
 `sample_data.sql` creates three members (maya / watchparty123, jordan / movienight,

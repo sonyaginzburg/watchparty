@@ -7,7 +7,7 @@ CREATE DATABASE IF NOT EXISTS watchparty
 USE watchparty;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS contact_messages, join_attempts, votes, group_titles, title_services, titles,
+DROP TABLE IF EXISTS login_attempts, contact_messages, join_attempts, votes, group_titles, title_services, titles,
   streaming_services, genres, group_members, watch_groups, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -162,4 +162,18 @@ CREATE TABLE contact_messages (
   PRIMARY KEY (message_id),
   CONSTRAINT fk_contact_user FOREIGN KEY (user_id)
     REFERENCES users (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. login_attempts: one row per FAILED login, used to limit password guessing
+--     (login_response.php): 10 per username + IP address, and 50 per IP address, in
+--     any 10 minutes. No foreign key: the username typed may not exist.
+--     Rows older than 10 minutes are deleted at the next failed login.
+CREATE TABLE login_attempts (
+  attempt_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username     VARCHAR(30) NOT NULL,
+  ip_address   VARCHAR(45) NOT NULL,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (attempt_id),
+  KEY idx_login_attempts_user_ip (username, ip_address, attempted_at),
+  KEY idx_login_attempts_ip (ip_address, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
