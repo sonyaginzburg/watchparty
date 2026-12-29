@@ -80,13 +80,15 @@ test.describe('menu items', () => {
     await expect(page.locator('h1')).toHaveText('Hello, jordan!');
   });
 
-  test('content.php still sends a logged-out visitor to the login page', async ({ page }) => {
+  test('content.php sends a logged-out visitor straight to the login page', async ({ page }) => {
+    // The redirect response itself must not carry any of the members content.
+    const response = await page.request.get('/content.php', { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toBe('login.php');
+    expect(await response.text()).toBe('');
+
     await page.goto('/content.php');
-    await expect(page.locator('h1')).toHaveText('Members only');
-    await expect(page.locator('body')).not.toContainText('Hello,');
-    await expect(page.locator('meta[http-equiv="refresh"]')).toHaveAttribute('content', '5;url=login.php');
-    // The page's own 5-second refresh takes the visitor to login.php.
-    await expect(page).toHaveURL(/login\.php$/, { timeout: 9000 });
+    await expect(page).toHaveURL(/login\.php$/);
   });
 });
 
