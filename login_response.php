@@ -79,7 +79,8 @@ if ($isValid) {
         'samesite' => 'Lax',
     ]);
 } else {
-    $_SESSION['LoggedIn'] = false;
+    // Forget any earlier login in this browser, not just the LoggedIn flag.
+    unset($_SESSION['LoggedIn'], $_SESSION['user_id'], $_SESSION['username']);
 }
 
 include 'header.php';

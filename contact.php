@@ -18,7 +18,7 @@ $errors = [];
 $old = ['name' => '', 'email' => '', 'subject' => '', 'message' => ''];
 
 // If the visitor is logged in, fill in their name and email for them.
-$userId = !empty($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+$userId = (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) ? (int) $_SESSION['user_id'] : null;
 if ($userId) {
     $stmt = $pdo->prepare('SELECT username, email FROM users WHERE user_id = ?');
     $stmt->execute([$userId]);

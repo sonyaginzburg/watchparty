@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { uniqueUsername, login } = require('../helpers/users');
+const { queryTestDb } = require('../helpers/db');
 
 test.describe('register', () => {
   test('shows validation errors for bad input', async ({ page }) => {
@@ -73,6 +74,36 @@ test.describe('login', () => {
     await login(page, 'jordan', 'movienight');
     await expect(page.locator('body')).toContainText('Welcome back, jordan');
     await expect(page.locator('.site-nav')).toContainText('Log out (jordan)');
+  });
+});
+
+test.describe('a failed login clears the earlier one', () => {
+  test('members pages close and contact.php forgets the earlier member', async ({ page }) => {
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/contact.php');
+    await expect(page.locator('#name')).toHaveValue('maya'); // logged in: filled in for me
+    await expect(page.locator('#email')).toHaveValue('maya@example.com');
+
+    // login.php hides its form while logged in, so post straight to its handler.
+    await page.request.post('/login_response.php', { form: { username: 'maya', password: 'wrong-password' } });
+
+    await page.goto('/contact.php');
+    await expect(page.locator('#name')).toHaveValue('');
+    await expect(page.locator('#email')).toHaveValue('');
+    await expect(page.locator('body')).not.toContainText('maya');
+
+    // A message sent now is not saved under maya's account. (Test servers never send email.)
+    const subject = `After failed login ${Date.now()}`;
+    await page.fill('#name', 'Someone Else');
+    await page.fill('#email', 'someone.else@example.com');
+    await page.fill('#subject', subject);
+    await page.fill('#message', 'An invented test message.');
+    await page.click('input[value="Send message"]');
+    await expect(page.locator('.flash')).toBeVisible();
+    expect(queryTestDb(`SELECT user_id FROM contact_messages WHERE subject = '${subject}'`)).toEqual([{ user_id: 'NULL' }]);
+
+    await page.goto('/groups.php');
+    await expect(page).toHaveURL(/login\.php$/);
   });
 });
 
