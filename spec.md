@@ -49,7 +49,8 @@ There is no site-wide admin role. "Owner" is per group.
 5. **Vote.** On the group's queue each member can vote +1 or -1 per title, change their vote, or clear it. The queue is sorted by score (sum of votes), ties broken by earliest added.
 6. **Watch.** The owner marks the top title as watched. It leaves the queue and appears in the group's Watched history.
 7. **Home carousel.** For a logged-in member, the home-page slideshow shows the top 5 queued titles of their group: the `last_group` cookie's group if it is valid and they are a member, otherwise the group they joined most recently. Visitors, members in no group, and an empty queue get the static slides.
-8. **Contact Us.** Any visitor can send a message. It is emailed via PHPMailer and also saved to the database.
+8. **Leave a group.** Any member can leave from the group page, after a confirmation page. Their votes on queued titles are removed; their votes on watched titles and the titles they added stay. If the owner leaves, the longest-standing member (earliest `joined_at`, ties by `user_id`) becomes the owner. If the only member leaves, the group is deleted with its list, votes and memberships; catalog `titles` stay. All in one transaction. They can rejoin with the join code.
+9. **Contact Us.** Any visitor can send a message. It is emailed via PHPMailer and also saved to the database.
 
 ## 5. Pages
 
@@ -61,13 +62,14 @@ There is no site-wide admin role. "Owner" is per group.
 | `login.php` / `logout.php` | public / member | Session login/logout |
 | `contact.php` | public | Contact Us form, sends email (PHPMailer) |
 | `groups.php` | member | List my groups; create or join a group |
-| `group.php?id=` | member of group | Main "Add a title" button (opens `search.php?group=`); the queue, ranked by votes, with thumbs-up / thumbs-down vote buttons (inline SVG; your current vote is filled) and Clear; Watched history; Members list (username, Owner badge, "You" marker, joined date; owner first, then earliest joined; never emails) with a member count in the header |
+| `group.php?id=` | member of group | Main "Add a title" button (opens `search.php?group=`); the queue, ranked by votes, with thumbs-up / thumbs-down vote buttons (inline SVG; your current vote is filled) and Clear; Watched history; Members list (username, Owner badge, "You" marker, joined date; owner first, then earliest joined; never emails) with a member count in the header; Leave group button, confirmed at `?confirm_leave=1` |
 | `search.php` | member | "Find a title to add": shows which group you're adding to, TMDB search results (well-known titles by default, `?all=1` for everything), and a link to manual entry |
 | `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB. Not in the menu: reached from search results, the manual link, or by URL |
 | `titles_all.php` | member | All titles: every title on at least one group's list, once each, A-Z; title info only (no groups, members or notes) |
 | `tmdb.php` | n/a | Server-side TMDB helper: search, one-title details, genre mapping |
 | `tmdb_refresh_stale.php` | command line only | Re-fetches TMDB titles older than 5 months (refuses web requests) |
 | `add_title_confirm.php` | member | Confirmation page that displays saved data |
+| `leave_group.php` | member of group | POST endpoint for leaving a group |
 | `vote.php` | member | POST endpoint for voting (AJAX or form) |
 | `includes/` | n/a | `header.php`, `footer.php`, `menu.php`, `db.php`, `auth.php`, `config.php` |
 | `css/style.css` | n/a | The single stylesheet |
@@ -166,7 +168,7 @@ Tip: the course assignment form (`add_title.html` / `response.php`) becomes the 
 - Does the instructor require a named jQuery *plugin* for the menu, or is custom jQuery acceptable? (ADR-0011 assumes custom jQuery is acceptable and falls back to SmartMenus if not.)
 - Does the instructor allow third-party Composer/PHPMailer and an external API (TMDB)? Confirm before building.
 - What should a logged-out visitor see in the carousel? Current proposal: a static set of featured or sample posters, with no group data shown.
-- Should deleting a group be supported? Currently out of scope; owner can only remove titles.
+- Should an owner be able to delete a group that still has other members? Currently a group is deleted only when its last member leaves.
 
 ## 12. Testing
 

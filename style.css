@@ -1376,3 +1376,23 @@ main:has(.page .narrow) .flash-area {
   color: var(--muted);
   font-size: .95rem;
 }
+
+/* ---------- group.php: Leave group button and confirmation ---------- */
+.leave-group {
+  margin: 1.25rem 0 0;
+}
+
+/* Group names can be 50 characters with no spaces, so let them break. */
+.leave-confirm h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  overflow-wrap: anywhere;
+}
+
+.leave-confirm ul {
+  padding-left: 1.2rem;
+}
+
+.leave-confirm .notice,
+.leave-confirm .actions {
+  margin-top: 1.5rem;
+}

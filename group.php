@@ -134,6 +134,55 @@ $confirmNewCode = $isOwner && isset($_GET['confirm_newcode']);
 // one-time flash, which header.php shows above the page.
 
 include 'header.php';
+
+// "Leave group" confirmation: shown on its own, without the queue, so the
+// consequences can't be missed on a phone. Opening it changes nothing;
+// leave_group.php does the work and checks everything again.
+if (isset($_GET['confirm_leave'])):
+    $onlyMember = ($memberCount === 1);
+    // $members is owner first, then earliest joined, so when I'm the owner
+    // the second person is the one who takes over.
+    $nextOwner = ($isOwner && !$onlyMember) ? $members[1]['username'] : null;
+?>
+<section class="page">
+  <div class="wrap narrow leave-confirm">
+    <h1>Leave <?php echo e($group['name']); ?>?</h1>
+    <?php if ($onlyMember): ?>
+      <div class="error-box" role="alert">
+        <p><strong>You are the only member. Leaving will delete this group and its list.</strong></p>
+        <p>Its queue, watched history and votes will be gone, and its join code will stop working. This can't be undone.</p>
+      </div>
+    <?php else: ?>
+      <?php if ($nextOwner !== null): ?>
+        <div class="notice notice-warn">
+          <p><strong><?php echo e($nextOwner); ?></strong> will become the owner, as the member who has been in the group longest.</p>
+        </div>
+      <?php endif; ?>
+      <ul>
+        <li>You will no longer see this group or its list.</li>
+        <li>Your votes on queued titles will be removed. Votes on watched titles stay.</li>
+        <li>Titles you added stay on the group's list.</li>
+        <li>You can rejoin later with the join code<?php echo $isOwner ? ', as a regular member' : ''; ?>.</li>
+      </ul>
+    <?php endif; ?>
+    <div class="actions">
+      <form action="leave_group.php" method="post">
+        <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+        <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+        <?php if ($onlyMember): ?>
+          <?php /* Proves the delete warning was on screen; see leave_group.php. */ ?>
+          <input type="hidden" name="confirm_delete" value="1">
+        <?php endif; ?>
+        <button type="submit" class="btn"><?php echo $onlyMember ? 'Leave and delete group' : 'Leave group'; ?></button>
+      </form>
+      <a class="btn btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
+    </div>
+  </div>
+</section>
+<?php
+    include 'footer.php';
+    exit;
+endif;
 ?>
 <section class="page">
   <div class="wrap">
@@ -307,6 +356,7 @@ include 'header.php';
         </li>
       <?php endforeach; ?>
     </ul>
+    <p class="leave-group"><a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_leave=1">Leave group</a></p>
   </div>
 </section>
 <?php if ($isOwner): ?>
