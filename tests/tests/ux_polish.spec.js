@@ -161,12 +161,6 @@ test.describe('one-time notices (flash)', () => {
     // contact.php loads config.php. Only check that the file exists; never read it.
     const hasConfig = fs.existsSync(path.join(__dirname, '..', '..', 'config.php'));
     test.skip(!hasConfig, 'Skipped: config.php does not exist on this machine, so contact.php cannot load.');
-    // contact.php saves to contact_messages, which schema.sql does not define yet,
-    // so the rebuilt test database may not have it.
-    const hasTable = queryTestDb(
-      "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = 'watchparty_test' AND table_name = 'contact_messages'"
-    )[0].n !== '0';
-    test.skip(!hasTable, 'Skipped: the contact_messages table is not in schema.sql, so watchparty_test does not have it.');
 
     await page.goto('/contact.php');
     await page.fill('#name', 'UX Tester');

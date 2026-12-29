@@ -7,7 +7,7 @@ CREATE DATABASE IF NOT EXISTS watchparty
 USE watchparty;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS join_attempts, votes, group_titles, title_services, titles,
+DROP TABLE IF EXISTS contact_messages, join_attempts, votes, group_titles, title_services, titles,
   streaming_services, genres, group_members, watch_groups, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -145,4 +145,21 @@ CREATE TABLE join_attempts (
   KEY idx_join_attempts_user_time (user_id, attempted_at),
   CONSTRAINT fk_join_attempts_user FOREIGN KEY (user_id)
     REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. contact_messages (user-entered): every Contact Us message, saved by contact.php
+--     before it is emailed. user_id is NULL for visitors who are not logged in.
+--     email_sent becomes 1 once the email has gone out.
+CREATE TABLE contact_messages (
+  message_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NULL DEFAULT NULL,
+  name       VARCHAR(80)  NOT NULL,
+  email      VARCHAR(255) NOT NULL,
+  subject    VARCHAR(150) NOT NULL,
+  message    TEXT NOT NULL,
+  email_sent TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (message_id),
+  CONSTRAINT fk_contact_user FOREIGN KEY (user_id)
+    REFERENCES users (user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
