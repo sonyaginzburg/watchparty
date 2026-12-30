@@ -3,7 +3,7 @@
 **Course:** MCON 358 PHP/MySQL/jQuery Final Project
 **Author:** Solo project
 **URL (local):** `http://localhost/watchparty`
-**Status:** Draft v1
+**Status:** Built. This describes the site as it is now.
 
 ## 1. Summary
 
@@ -16,7 +16,7 @@ Groups of friends often struggle to pick something to watch. WatchParty gives a 
 **Goals**
 - Let a user create or join groups, and belong to several.
 - Let members add titles by TMDB search, with manual entry as a fallback.
-- Let members vote +1 / -1 on each queued title, with a live ranking.
+- Let members vote +1 / -1 on each queued title, with the queue ranked by votes.
 - Satisfy every item in the course requirements and submission checklist (section 9).
 
 **Non-goals (explicitly out of scope)**
@@ -33,12 +33,12 @@ Groups of friends often struggle to pick something to watch. WatchParty gives a 
 | Visitor (not logged in) | See the visitor home page (example queue to try, three-step slideshow), register, log in, use Contact Us |
 | Member (logged in) | Everything below for groups they belong to: view list, add titles, vote, mark titles watched, remove titles, make a new join code, switch groups |
 
-All members of a group are equal, including whoever created it. There is no site-wide admin role.
+All members of a group are equal, including whoever created it. There is no site-wide admin role (the `users.role` column exists, but nothing reads it).
 
 ## 4. Core user flows
 
 1. **Register / log in.** Username, email, password. Passwords stored hashed. Logging in goes to `groups.php`.
-2. **Create a group.** Name it; the system generates a join code: exactly 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O/1/I), retried on the rare duplicate. The creator becomes its first member. Any member can copy the code with a Copy button on the group page, or replace it with **New join code**.
+2. **Create a group.** Name it; the system generates a join code: exactly 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O/1/I), retried on the rare duplicate. The creator becomes its first member. Any member can copy the code with a Copy button on the group page, or replace it with **Get a new code**.
 3. **Join a group.** Enter a join code (trimmed, uppercased, exactly 6 letters/digits). The user becomes a member. A wrong code says only "That join code didn't work", never whether a group exists. At most 10 wrong codes per user in any 10 minutes (stored in `join_attempts`, so logging in again doesn't reset it); after that: "Too many attempts, try again in a few minutes." A group has at most 20 members (`MAX_GROUP_MEMBERS` in `join_code.php`); after that: "This group is full.", which doesn't count as a wrong code. Joining locks the group's row while it counts, so two people can't both take the last place. Someone already in the group is never blocked.
 4. **Add a title.**
    a. Search TMDB by name (`search.php`, "Find a title" in the menu or "Add a title" on a group page) and see results with posters. Search is the main way to add; manual entry is a quieter "Can't find it? Add it manually." link. The page shows "Adding to: <group>": `?group=` if it is one of the member's groups, otherwise the `last_group` cookie if valid, otherwise "no group chosen yet", with a small picker to change it. A member in no group is told to join or create a group first and gets no search.
@@ -56,11 +56,14 @@ All members of a group are equal, including whoever created it. There is no site
 | File | Auth | Purpose |
 |---|---|---|
 | `index.php` | public | Home page. Members: greeting, buttons, a ticket with the top title and the top-pick cards. Visitors: `home_visitor.php` (included by `index.php`): hero with a "tonight's pick" ticket, an example queue to try, the three-step slideshow, a "Start or join a watchparty" button and a log-in link |
+| `home_visitor.php` | n/a | The logged-out home page, included by `index.php`. Opened directly, it goes to `index.php` |
 | `popular_movies.php` | n/a | The popular movies on the logged-out home page: asks TMDB at most once a day and saves the list in a file |
 | `queue_rank.php` | n/a | The queue's score, order and vote counts (SQL fragments), shared by `group.php` and `index.php`, and the thumb icons and counts, also used by `home_visitor.php` |
 | `register.php` | public | Create account |
-| `login.php` / `logout.php` | public / member | Session login/logout |
-| `contact.php` | public | Contact Us form, sends email (PHPMailer) |
+| `login.php` / `logout.php` | public / member | Login form / ends the session |
+| `login_response.php` | public | POST endpoint for the login form: checks the password and the failed-login limit |
+| `contact.php` | public | Contact Us form: saves the message, then emails it |
+| `mailer.php` | n/a | Sends the Contact Us email with PHPMailer |
 | `groups.php` | member | My groups as a grid of cards, each one link to its group: up to 3 fanned posters from the top of the queue (#1 in front; a box with the title if there is no poster; "Nothing queued yet" if empty), the group name and the members' usernames, and a "Last visited" tag on the group in a valid `last_group` cookie. No join codes on the cards. Below a divider, `#join-or-create`: "Join a group" (white card) and "Create a group" (navy card) side by side. In no group: a short welcome, then the forms |
 | `group.php?id=` | member of group | "All your groups" button; the group name with one line of members (usernames in joining order, "(you)" after your own; never emails or joined dates); a dark invite card with the join code, Copy and "Get a new code"; "Up next" with a "+ Add a title" button (opens `search.php?group=`); the queue as one card per title, ranked by votes: rank, poster (or a box with the title), type, year, genre, who added it, streaming services, the "Why watch it" note, thumbs-up / thumbs-down buttons with counts (inline SVG; your vote is highlighted), Clear, then Watched and Remove for every member. The first card has a gold border and "Tonight's pick". Below: the Watched list with final counts, and a "Leave group" link, confirmed at `?confirm_leave=1` |
 | `search.php` | member | "Find a title to add": shows which group you're adding to, TMDB search results (well-known titles by default, `?all=1` for everything), and a link to manual entry |
@@ -70,10 +73,16 @@ All members of a group are equal, including whoever created it. There is no site
 | `tmdb_refresh_stale.php` | command line only | Re-fetches TMDB titles older than 5 months (refuses web requests) |
 | `add_title_confirm.php` | member | Confirmation page that displays saved data |
 | `leave_group.php` | member of group | POST endpoint for leaving a group |
-| `vote.php` | member | POST endpoint for voting (AJAX or form) |
-| `includes/` | n/a | `header.php`, `footer.php`, `menu.php`, `db.php`, `auth.php`, `config.php` |
-| `css/style.css` | n/a | The single stylesheet |
-| `js/` | n/a | jQuery, carousel plugin, menu script |
+| `owner_action.php` | member of group | POST endpoint for marking a title watched, removing it, or making a new join code |
+| `vote.php` | member of group | POST endpoint for voting (a normal form, then back to the group page) |
+| `header.php`, `menu.php`, `footer.php` | n/a | Included on every page: logo and menu, the menu links, the footer and menu script |
+| `db.php`, `auth.php` | n/a | Database connection (`$pdo`); login check for members-only pages, and the `e()` escaping helper |
+| `flash.php`, `join_code.php`, `watch_date.php` | n/a | Shared helpers: one-time notices, join-code rules, the watched date |
+| `config.php` | n/a | Mail settings and TMDB token. Not committed; see `README.md` for a version with placeholders |
+| `style.css` | n/a | The site's own stylesheet |
+| `slimmenu.min.css`, `jquery.slimmenu.min.js`, `responsiveslides.min.js` | n/a | The menu and slideshow plugins. jQuery itself loads from code.jquery.com |
+| `PHPMailer/` | n/a | The PHPMailer library |
+| `database/` | n/a | Upgrade scripts for older databases (see `README.md`) |
 | `fonts/` | n/a | Bricolage Grotesque (headings) and Figtree (text), Latin letters only, with their open licenses |
 
 ## 6. Data model
@@ -84,7 +93,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `users` | `user_id` PK, `username` UNIQUE, `email` UNIQUE, `password_hash`, `created_at` | Login store |
+| `users` | `user_id` PK, `username` UNIQUE, `email` UNIQUE, `password_hash`, `role` ENUM(user, admin), `created_at` | Login store. `role` is not used |
 | `watch_groups` | `group_id` PK, `name`, `join_code` UNIQUE, `owner_id` FK users, `created_at` | `owner_id` is who created the group; no longer read |
 | `group_members` | PK (`group_id`, `user_id`), `role` ENUM(owner, member), `joined_at` | Many-to-many users and groups. `role` is no longer used |
 | `genres` | `genre_id` PK, `name` | **Lookup table** feeding the genre dropdown |
@@ -115,13 +124,13 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 - **Freshness (TMDB caching rule):** TMDB data may be kept for at most 6 months. `tmdb_refresh_stale.php` (command line only) re-fetches every title with a `tmdb_id` whose `tmdb_synced_at` is older than 5 months or missing, updates its name, year, overview and poster (not the genre, which members choose) and sets `tmdb_synced_at`. If TMDB answers 404, it clears the TMDB-sourced fields (`tmdb_id`, `overview`, `poster_path`, `tmdb_synced_at`); the name, year and genre stay so the title still shows on group lists. Other errors leave the row for the next run. It pauses 0.25 s between requests. **It must be run at least every 5 months** (see `README.md`).
 - **Manual fallback:** if TMDB returns no results or errors or times out, the search page offers "Add it manually", which inserts a `titles` row with `tmdb_id` NULL.
 - **Validation:** server-side for all forms (required fields, lengths, year range, type and genre must exist, services must exist). Light client-side validation is allowed but never relied on.
-- **Security:** PDO prepared statements everywhere, `htmlspecialchars` on output, CSRF token on every POST form, no secrets in the zip (`config.sample.php` provided).
-- **Cookie:** `last_group` remembers the last group a user viewed (and `last_username` pre-fills the login form). The cookie is a convenience only. Membership is always re-checked on the server.
+- **Security:** PDO prepared statements everywhere, `htmlspecialchars` on output, CSRF token on every POST form except the login form, no secrets in the repository (`README.md` shows `config.php` with placeholders).
+- **Cookie:** `last_group` remembers the last group a user viewed (and `username` pre-fills the login form). The cookie is a convenience only. Membership is always re-checked on the server.
 - **Email:** PHPMailer over SMTP; the message is saved to `contact_messages` first, then email is attempted, and `email_sent` is updated. If sending fails, the user sees a friendly message and the record still exists.
 
 ## 8. Front-end
 
-- One stylesheet, `css/style.css`, with shared variables for colors and type.
+- One stylesheet of our own, `style.css`, with shared variables for colors and type, plus the menu plugin's `slimmenu.min.css`.
 - Every page includes `header.php` (logo, menu), and `footer.php` (copyright, the Contact link, TMDB attribution). Contact lives in the footer, not the main menu. The menu underlines the current page in gold (`aria-current`, set in `menu.php`); the footer is centered.
 - **Home page.** The jQuery slideshow (the ResponsiveSlides plugin) is on the logged-out page only.
   - **Members:** "Hi \<username\>, what are we watching?", buttons for the group, a gold ticket with its top queued title, and "Top picks in \<group\>": one card per queued title, each linking to the group page. The box is centered and as wide as its cards: with 1 or 2 titles an "Add more titles" card (to `search.php?group=`) takes the next spot, and with more than 5 the box stays 5 cards wide and the row scrolls sideways (also with the arrow keys). On phones up to 5 titles are stacked rows and more than 5 are a swipe row. No voting here. The ranking is the same as `group.php`, from the shared `queue_rank.php`. Each card shows the rank, poster, title, type, genre and vote counts, with the member's own vote highlighted. The poster shows only if `poster_path` passes `tmdbIsPosterPathValid()` (hotlinked from `image.tmdb.org`); otherwise, or if the poster doesn't load, a dark box shows the title. Long titles are cut after 3 lines.
@@ -132,31 +141,31 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
   - **Popular movies:** `popular_movies.php` asks TMDB's `/discover/movie` for US theatrical releases (limited or wide) from the last 90 days, first released within the last year, rated G to PG-13, most popular first, and keeps the first 5 with a poster. The list is saved in `popular_movies.cache.json` and refreshed at most once a day, with a 2-second limit. After a failure it waits 30 minutes, and uses the saved list until it is 7 days old. After that, or without a token, the page shows Parasite, Everything Everywhere All at Once and Severance, written in `home_visitor.php`. A poster that doesn't load leaves a box with the title.
   - **Privacy:** for visitors the page never opens the database. Posters are hotlinked, so the visitor's browser loads them from `image.tmdb.org`.
   - **Cookie:** a tampered or non-member `last_group` cookie is ignored.
-- **jQuery menu:** a responsive dropdown/toggle navigation menu (see ADR-0011 for the plugin decision). Logged in, "Groups" drops down to my groups, a divider, "All groups" and "Join or create a group"; "Titles" to its two pages. A short script in `footer.php` makes the arrows and the phone "Main Menu" button work with the keyboard (Tab, Enter or Space, Escape). `menu.php` reads the groups from the database for logged-in users only.
-- Table styling on the group queue (zebra rows, hover, rank badge) satisfies the "experiment with formatting the table" requirement.
+- **jQuery menu:** a responsive dropdown/toggle navigation menu, made with the slimMenu plugin. Logged in, "Groups" drops down to my groups, a divider, "All groups" and "Join or create a group"; "Titles" to its two pages. A short script in `footer.php` makes the arrows and the phone "Main Menu" button work with the keyboard (Tab, Enter or Space, Escape). `menu.php` reads the groups from the database for logged-in users only.
+- Table styling on All titles (`titles_all.php`: zebra rows and hover) satisfies the "experiment with formatting the table" requirement.
 
 ## 9. Rubric traceability
 
 | # | Requirement | Where it is met |
 |---|---|---|
 | 0 | Project proposal | Proposal document (separate) |
-| 1 | Home page + logo | `index.php`, `images/logo.*` |
-| 2 | Menu on all pages | `includes/menu.php`, included by `header.php` |
-| 3 | Include files | `includes/header.php`, `footer.php`, `menu.php` |
-| 4 | CSS stylesheet | `css/style.css` |
+| 1 | Home page + logo | `index.php`, `logo.png` |
+| 2 | Menu on all pages | `menu.php`, included by `header.php` |
+| 3 | Include files | `header.php`, `footer.php`, `menu.php` |
+| 4 | CSS stylesheet | `style.css` |
 | 5 | Email from site | `contact.php` (PHPMailer) |
-| 6 | 3+ tables linked by FKs | Section 6 (10 tables, many FKs) |
+| 6 | 3+ tables linked by FKs | Section 6 (12 tables, many FKs) |
 | 7 | Form saving to a table, varied controls, 2+ DB-fed controls | `add_title.php` saves to `group_titles` (and `titles`, `title_services`). Genre dropdown from `genres`, checkboxes from `streaming_services`, group dropdown from the user's `group_members`. Includes textbox, radio, textarea, hidden fields. Confirmation page shows saved data. |
 | 8 | Cookie | `last_group` set in `group.php`, used on `groups.php` ("Last visited" tag), `index.php`, `search.php` and `add_title.php` |
-| 9 | List of data from a table | `group.php` (ranked queue), with preloaded seed data |
+| 9 | List of data from a table | `titles_all.php` (table) and `group.php` (ranked queue), with preloaded seed data |
 | 10 | Secure login | Login protects groups, queue, add and vote pages. Logins stored in `users` (hashed). |
 | 11 | jQuery slideshow | `index.php`, ResponsiveSlides: the three steps on the logged-out home page (`home_visitor.php`). Log out to see it |
-| 12 | jQuery menu | `includes/menu.php` + `js/menu.js` |
+| 12 | jQuery menu | `menu.php`, the slimMenu plugin, and the script in `footer.php` |
 | 13 | Extras | TMDB integration, up/down voting, join codes, CSRF protection |
 
-## 10. Build order (suggested)
+## 10. Build order (finished)
 
-1. Folder skeleton, `config.php`, `db.php`, schema + seed SQL.
+1. Project folder, `config.php`, `db.php`, schema + seed SQL.
 2. Header/footer/menu includes, CSS, home page, logo.
 3. Register, login, logout, auth guard.
 4. Groups: create, join, list.
@@ -167,21 +176,16 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 9. Contact Us with PHPMailer.
 10. Polish, test, fill out the checklist, zip.
 
-## 11. Open questions
-
-- Does the instructor require a named jQuery *plugin* for the menu, or is custom jQuery acceptable? (ADR-0011 assumes custom jQuery is acceptable and falls back to SmartMenus if not.)
-- Does the instructor allow third-party Composer/PHPMailer and an external API (TMDB)? Confirm before building.
-
-## 12. Testing
+## 11. Testing
 
 Automated browser tests (Playwright) live in `tests/`, with their own `package.json` and
 `node_modules`, separate from the PHP app. They run against a dedicated `watchparty_test`
 database (rebuilt from `schema.sql` and `sample_data.sql` before each run) and a throwaway
-PHP server on `127.0.0.1:8081`, so the real `watchparty` database and the Apache/XAMPP site are
+PHP server on `127.0.0.1:8081` (and a second one on 8083 with no TMDB token), so the real `watchparty` database and the Apache/XAMPP site are
 never touched. `db.php` picks its database name from the `WATCHPARTY_DB` environment variable,
 defaulting to `watchparty` so normal use is unaffected. See the "Testing" section of
-`README.md` for the commands. Submitting Contact Us is intentionally not covered, since it sends
-real email; the tests only open the page from the footer link, and skip that check when
-`config.php` does not exist (they check for the file, never read it). TMDB is never called by the tests: a fake TMDB server (`tests/fake-tmdb-server.js`, on
+`README.md` for the commands. Contact Us is tested with email turned off
+(`WATCHPARTY_MAIL_OFF=1`), so messages are saved but never sent. Two of the tests that open that page
+are skipped when `config.php` does not exist (they check for the file, never read it). TMDB is never called by the tests: a fake TMDB server (`tests/fake-tmdb-server.js`, on
 `127.0.0.1:8082`) returns invented titles only, including deliberate 404s, 500s and a slow
 response, and the refresh script is tested by running it against that fake server.
