@@ -61,7 +61,7 @@ All members of a group are equal, including whoever created it. There is no site
 | `queue_rank.php` | n/a | The queue's score, order and vote counts (SQL fragments), shared by `group.php` and `index.php`, and the thumb icons and counts, also used by `home_visitor.php` |
 | `register.php` | public | Create account |
 | `login.php` / `logout.php` | public / member | Login form / ends the session |
-| `login_response.php` | public | POST endpoint for the login form: checks the password and the failed-login limit |
+| `login_response.php` | public | POST endpoint for the login form: checks the CSRF token, the failed-login limit and the password |
 | `contact.php` | public | Contact Us form: saves the message, then emails it |
 | `mailer.php` | n/a | Sends the Contact Us email with PHPMailer |
 | `groups.php` | member | My groups as a grid of cards, each one link to its group: up to 3 fanned posters from the top of the queue (#1 in front; a box with the title if there is no poster; "Nothing queued yet" if empty), the group name and the members' usernames, and a "Last visited" tag on the group in a valid `last_group` cookie. No join codes on the cards. Below a divider, `#join-or-create`: "Join a group" (white card) and "Create a group" (navy card) side by side. In no group: a short welcome, then the forms |
@@ -112,7 +112,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 
 ## 7. Key behaviors and rules
 
-- **Authentication:** PHP sessions, `password_hash` / `password_verify`, session ID regenerated on login. At most 10 failed logins per username and IP address, and 50 per IP address, in any 10 minutes (stored in `login_attempts`); after that even the right password is refused with "Too many failed logins. Please wait a few minutes and try again.", whether or not the username exists. Pages marked member require login; otherwise redirect to `login.php`.
+- **Authentication:** PHP sessions, `password_hash` / `password_verify`, session ID and CSRF token regenerated on login. The login form's token is checked before anything else: if it is missing, wrong or expired, the visitor goes back to `login.php` with "Your session expired. Please try again.", the password is not checked, nothing counts as a failed login, and a member who is already logged in stays logged in. At most 10 failed logins per username and IP address, and 50 per IP address, in any 10 minutes (stored in `login_attempts`); after that even the right password is refused with "Too many failed logins. Please wait a few minutes and try again.", whether or not the username exists. Pages marked member require login; otherwise redirect to `login.php`.
 - **Authorization:** every group page and action checks that the user belongs to that group. That is the only check for mark-watched, remove and new-code: every member can do them (`owner_action.php`, named before that changed).
 - **Voting:** value must be +1 or -1; a repeat vote updates the existing row (upsert on the unique key). A member can retract their vote.
 - **TMDB:** the API token lives in `config.php` (not committed). PHP calls TMDB server-side; the browser never sees the token. The site shows TMDB's required attribution in the footer.
@@ -124,7 +124,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 - **Freshness (TMDB caching rule):** TMDB data may be kept for at most 6 months. `tmdb_refresh_stale.php` (command line only) re-fetches every title with a `tmdb_id` whose `tmdb_synced_at` is older than 5 months or missing, updates its name, year, overview and poster (not the genre, which members choose) and sets `tmdb_synced_at`. If TMDB answers 404, it clears the TMDB-sourced fields (`tmdb_id`, `overview`, `poster_path`, `tmdb_synced_at`); the name, year and genre stay so the title still shows on group lists. Other errors leave the row for the next run. It pauses 0.25 s between requests. **It must be run at least every 5 months** (see `README.md`).
 - **Manual fallback:** if TMDB returns no results or errors or times out, the search page offers "Add it manually", which inserts a `titles` row with `tmdb_id` NULL.
 - **Validation:** server-side for all forms (required fields, lengths, year range, type and genre must exist, services must exist). Light client-side validation is allowed but never relied on.
-- **Security:** PDO prepared statements everywhere, `htmlspecialchars` on output, CSRF token on every POST form except the login form, no secrets in the repository (`README.md` shows `config.php` with placeholders).
+- **Security:** PDO prepared statements everywhere, `htmlspecialchars` on output, CSRF token on every POST form, including login, no secrets in the repository (`README.md` shows `config.php` with placeholders).
 - **Cookie:** `last_group` remembers the last group a user viewed (and `username` pre-fills the login form). The cookie is a convenience only. Membership is always re-checked on the server.
 - **Email:** PHPMailer over SMTP; the message is saved to `contact_messages` first, then email is attempted, and `email_sent` is updated. If sending fails, the user sees a friendly message and the record still exists.
 

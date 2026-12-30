@@ -30,8 +30,8 @@ comes from [TMDB](https://www.themoviedb.org/).
 - **A home page for your group**, with its top picks. Visitors get an example queue they can try without an account.
 - **Contact form** that saves each message and emails it.
 - **Works on phones and with the keyboard.**
-- **Security basics:** hashed passwords, prepared statements for user input, escaped output, group
-  membership checked on the server, and limits on password and join-code guessing.
+- **Security basics:** hashed passwords, prepared statements for user input, escaped output, a CSRF
+  token on every form that changes data or logs in, group membership checked on the server, and limits on password and join-code guessing.
 
 ## Screenshots
 

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { uniqueUsername, login } = require('../helpers/users');
+const { uniqueUsername, login, loginToken } = require('../helpers/users');
 const { queryTestDb } = require('../helpers/db');
 
 test.describe('register', () => {
@@ -95,6 +95,72 @@ test.describe('login', () => {
   });
 });
 
+test.describe('the login form token (CSRF)', () => {
+  const EXPIRED = 'Your session expired. Please try again.';
+  const RIGHT = { username: 'jordan', password: 'movienight' };
+  const failures = () => queryTestDb('SELECT COUNT(*) AS n FROM login_attempts')[0].n;
+
+  // Sent back to login.php with the message, and still logged out.
+  async function expectRefused(page, response, what) {
+    expect([response.status(), response.headers().location, await response.text()], what).toEqual([302, 'login.php', '']);
+    await page.goto('/login.php');
+    await expect(page.locator('.flash.notice-warn'), what).toHaveText(EXPIRED);
+    await expect(page.locator('.site-nav'), what).not.toContainText('Log out');
+    await page.goto('/groups.php');
+    await expect(page, what).toHaveURL(/login\.php$/);
+  }
+
+  test('a missing, empty, wrong or malformed token is refused, even with the right password', async ({ page }) => {
+    const real = await loginToken(page);
+    expect(real).toMatch(/^[0-9a-f]{32}$/);
+    const before = failures();
+    const bad = { missing: {}, empty: { csrf: '' }, wrong: { csrf: 'not-the-real-token' }, 'cut short': { csrf: real.slice(0, 31) }, 'an array': { 'csrf[]': real } };
+    for (const [what, token] of Object.entries(bad)) {
+      await expectRefused(page, await page.request.post('/login_response.php', { form: { ...token, ...RIGHT }, maxRedirects: 0 }), what);
+    }
+    expect(failures()).toBe(before);
+  });
+
+  test('a new visitor with no session is refused too, with no token or an empty one', async ({ browser }) => {
+    for (const token of [{}, { csrf: '' }]) {
+      const fresh = await browser.newContext();
+      const page = await fresh.newPage();
+      await expectRefused(page, await page.request.post('/login_response.php', { form: { ...token, ...RIGHT }, maxRedirects: 0 }), JSON.stringify(token));
+      await fresh.close();
+    }
+  });
+
+  test('the session expires while the login page is open: a message, then the next try works', async ({ page, context }) => {
+    const oldToken = await loginToken(page);
+    await context.clearCookies();
+    for (const again of [false, true]) {
+      await page.fill('#username', RIGHT.username);
+      await page.fill('#password', RIGHT.password);
+      await page.click('input[value="Log in"]');
+      if (!again) {
+        await expect(page).toHaveURL(/login\.php$/);
+        await expect(page.locator('.flash.notice-warn')).toHaveText(EXPIRED);
+        expect(await page.locator('input[name="csrf"]').inputValue()).not.toBe(oldToken);
+      }
+    }
+    await expect(page).toHaveURL(/groups\.php$/);
+    await expect(page.locator('.site-nav')).toContainText('Log out (jordan)');
+  });
+
+  test('logging in makes a new token, and a refused form does not log a member out', async ({ page }) => {
+    const oldToken = await loginToken(page);
+    await page.fill('#username', RIGHT.username);
+    await page.fill('#password', RIGHT.password);
+    await page.click('input[value="Log in"]');
+    await expect(page).toHaveURL(/groups\.php$/);
+    expect(await page.locator('input[name="csrf"]').first().inputValue()).not.toBe(oldToken);
+
+    await page.request.post('/login_response.php', { form: { csrf: oldToken, username: 'maya', password: 'watchparty123' } });
+    await page.goto('/groups.php');
+    await expect(page.locator('.site-nav')).toContainText('Log out (jordan)');
+  });
+});
+
 test.describe('a failed login clears the earlier one', () => {
   test('members pages close and contact.php forgets the earlier member', async ({ page }) => {
     await login(page, 'maya', 'watchparty123');
@@ -102,8 +168,10 @@ test.describe('a failed login clears the earlier one', () => {
     await expect(page.locator('#name')).toHaveValue('maya'); // logged in: filled in for me
     await expect(page.locator('#email')).toHaveValue('maya@example.com');
 
-    // login.php hides its form while logged in, so post straight to its handler.
-    await page.request.post('/login_response.php', { form: { username: 'maya', password: 'wrong-password' } });
+    // login.php hides its form while logged in, so post straight to its handler, with
+    // this session's token from the contact form.
+    const csrf = await page.locator('input[name="csrf"]').inputValue();
+    await page.request.post('/login_response.php', { form: { csrf, username: 'maya', password: 'wrong-password' } });
 
     await page.goto('/contact.php');
     await expect(page.locator('#name')).toHaveValue('');

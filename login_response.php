@@ -10,6 +10,19 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Was the form sent from our own login page? Checked before anything else, so a refused
+// form never tests a password, never counts as a failed login, and never logs anyone out.
+// A new visitor's session may have no token yet, and two empty texts are equal, so an
+// empty session token must be refused too.
+$sessionToken = $_SESSION['csrf'] ?? '';
+$postedToken  = $_POST['csrf'] ?? '';
+if ($sessionToken === '' || !is_string($postedToken) || !hash_equals($sessionToken, $postedToken)) {
+    require_once 'flash.php';
+    flash('Your session expired. Please try again.', 'warn');
+    header('Location: login.php');
+    exit;
+}
+
 // Failed logins allowed in any LOGIN_WINDOW_MINUTES minutes. The first limit is
 // per username AND IP address, so a stranger elsewhere can't lock a member out.
 // The second covers one address trying many different usernames.
@@ -65,6 +78,7 @@ if ($isValid) {
 
 if ($isValid) {
     session_regenerate_id(true);               // new session ID after login (stops session fixation)
+    $_SESSION['csrf'] = bin2hex(random_bytes(16));   // fresh token for the logged-in session
     $_SESSION['LoggedIn'] = true;
     $_SESSION['user_id']  = (int) $user['user_id'];
     $_SESSION['username'] = $user['username']; // use the spelling stored in the database

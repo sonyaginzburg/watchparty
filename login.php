@@ -1,4 +1,13 @@
-<?php include 'header.php'; ?>
+<?php
+session_start();
+
+// CSRF token: proves the form was submitted from OUR page (login_response.php checks it).
+if (empty($_SESSION['csrf'])) {
+    $_SESSION['csrf'] = bin2hex(random_bytes(16));
+}
+
+include 'header.php';
+?>
 <section class="page">
   <div class="wrap narrow">
     <h1>Log in</h1>
@@ -11,6 +20,8 @@
       <p>Log in to see your groups.</p>
 
       <form action="login_response.php" method="post" class="form">
+        <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+
         <label for="username">Username</label>
         <input type="text" id="username" name="username" required autofocus
                value="<?php echo htmlspecialchars($_COOKIE['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">

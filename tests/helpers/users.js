@@ -19,6 +19,13 @@ async function login(page, username, password) {
   await page.click('input[type="submit"]');
 }
 
+// The hidden CSRF token on the login page, for tests that post to login_response.php
+// directly. login.php only shows its form while logged out.
+async function loginToken(page) {
+  await page.goto('/login.php');
+  return page.locator('input[name="csrf"]').inputValue();
+}
+
 // Creates a brand-new group (via the UI, as the currently logged-in user)
 // and returns its numeric group_id. Used by tests that need an isolated
 // group to mutate, instead of touching the seeded groups other specs rely on.
@@ -55,4 +62,4 @@ async function markWatched(card, date) {
   await card.getByRole('button', { name: /^Save the date/ }).click();
 }
 
-module.exports = { markWatched, voteCounts, uniqueUsername, login, createGroup, createdJoinCode };
+module.exports = { markWatched, voteCounts, uniqueUsername, login, loginToken, createGroup, createdJoinCode };

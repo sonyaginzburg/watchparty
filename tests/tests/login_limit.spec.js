@@ -2,7 +2,7 @@
 // username or password. The test browser's address is always 127.0.0.1; other
 // addresses are pretended by adding rows (203.0.113.x is reserved for examples).
 const { test, expect } = require('@playwright/test');
-const { uniqueUsername, login } = require('../helpers/users');
+const { uniqueUsername, login, loginToken } = require('../helpers/users');
 const { queryTestDb, execTestDb } = require('../helpers/db');
 
 const PASSWORD = 'popcorn42';
@@ -59,10 +59,11 @@ test('10 failures, then the right password is refused, also in a new session; al
 });
 
 test('a made-up username gets exactly the same pages as a real one', async ({ page }) => {
+  const csrf = await loginToken(page);
   const pagesFor = async (username) => {
     const seen = [];
     for (let i = 0; i < 11; i++) {
-      const response = await page.request.post('/login_response.php', { form: { username, password: 'wrong-password' } });
+      const response = await page.request.post('/login_response.php', { form: { csrf, username, password: 'wrong-password' } });
       seen.push(`${response.status()} ${await response.text()}`);
     }
     return seen;
@@ -104,6 +105,24 @@ test('a successful login clears the count for that username and address only', a
   expect(attempts()).toBe(7);
 });
 
+test('a form with a bad token is not counted, and is no way around the limit', async ({ page }) => {
+  const username = makeUser();
+  addFailures(username, '127.0.0.1', 9);
+  for (const password of ['wrong-password', PASSWORD]) {
+    await page.request.post('/login_response.php', { form: { csrf: 'not-the-real-token', username, password } });
+  }
+  expect(attempts()).toBe(9); // not added to, and not reset by the right password
+
+  await login(page, username, 'wrong-password'); // the 10th real failure
+  await expect(page.locator('.error')).toHaveText(NO_MATCH);
+  await login(page, username, PASSWORD);
+  await expect(page.locator('.error')).toHaveText(TOO_MANY);
+  await page.request.post('/login_response.php', { form: { csrf: 'not-the-real-token', username, password: PASSWORD } });
+  expect(attempts()).toBe(10);
+  await page.goto('/groups.php');
+  await expect(page).toHaveURL(/login\.php$/);
+});
+
 test('a failed login deletes rows older than 10 minutes', async ({ page }) => {
   addFailures('long_ago', '203.0.113.9', 3);
   execTestDb("UPDATE login_attempts SET attempted_at = NOW() - INTERVAL 11 MINUTE;");
@@ -114,12 +133,13 @@ test('a failed login deletes rows older than 10 minutes', async ({ page }) => {
 
 test('overlong or non-text input gives the normal "Login failed" page, with no error shown', async ({ page }) => {
   const username = makeUser();
+  const csrf = await loginToken(page);
   const enc = encodeURIComponent;
   const bodies = {
     'array username': `username[]=${username}&password=${PASSWORD}`,
     'array password': `username=${username}&password[]=${PASSWORD}`,
     'nested arrays': `username[a][b]=x&password[a][b]=y`,
-    'nothing sent': '',
+    'nothing but the token': '',
     '31-character username': `username=${'a'.repeat(31)}&password=x`,
     'huge username': `username=${'a'.repeat(100000)}&password=x`,
     'huge password': `username=${username}&password=${'p'.repeat(100000)}`,
@@ -131,7 +151,7 @@ test('overlong or non-text input gives the normal "Login failed" page, with no e
   for (const [what, data] of Object.entries(bodies)) {
     clearAttempts();
     const response = await page.request.post('/login_response.php', {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: `csrf=${csrf}&${data}`,
     });
     const html = await response.text();
     expect(response.status(), what).toBe(200);
