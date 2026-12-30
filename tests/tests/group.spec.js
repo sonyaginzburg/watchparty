@@ -3,14 +3,14 @@ const { login, voteCounts } = require('../helpers/users');
 const { queryTestDb } = require('../helpers/db');
 
 // The first queue row's counts, as "ups/downs". Waits, because voting reloads the page.
-const expectCounts = (page, counts) => expect.poll(() => voteCounts(page.locator('#queue-scroll tbody tr').first())).toBe(counts);
+const expectCounts = (page, counts) => expect.poll(() => voteCounts(page.locator('.queue-card').first())).toBe(counts);
 
 test.describe('queue ranking (group 1, read-only)', () => {
   test('a member sees the correct order, including the added_at tie-break', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
     await page.goto('/group.php?id=1');
 
-    const titles = await page.locator('.data-table tbody tr td:nth-child(2) strong').allInnerTexts();
+    const titles = await page.locator('.queue-card h3').allInnerTexts();
     expect(titles).toEqual(['Parasite', 'Everything Everywhere All at Once', 'Severance']);
   });
 
@@ -34,10 +34,10 @@ test.describe('queue ranking (group 1, read-only)', () => {
     await expect(up('Severance')).not.toHaveClass(/is-active/);
   });
 
-  test('the counts beside the thumbs match the votes, and there is no score column', async ({ page }) => {
+  test('the counts beside the thumbs match the votes, and no score is shown', async ({ page }) => {
     await login(page, 'maya', 'watchparty123');
     await page.goto('/group.php?id=1');
-    const rows = page.locator('#queue-scroll tbody tr');
+    const rows = page.locator('.queue-card');
     const saved = queryTestDb(`SELECT t.name, SUM(v.value = 1) AS ups, SUM(v.value = -1) AS downs FROM group_titles gt
       JOIN titles t ON t.title_id = gt.title_id JOIN votes v ON v.group_title_id = gt.group_title_id
       WHERE gt.group_id = 1 AND gt.status = 'queued' GROUP BY gt.group_title_id`);
@@ -47,7 +47,7 @@ test.describe('queue ranking (group 1, read-only)', () => {
       expect(await voteCounts(row)).toBe(`${ups}/${downs}`);
       await expect(row).toContainText(`${ups} up, ${downs} down`); // for screen readers
     }
-    await expect(page.locator('#queue-scroll th')).toHaveText(['Rank', 'Title', 'Genre', 'Streaming on', 'Why watch it', 'Added by', 'Votes', 'Actions']);
+    await expect(page.locator('.queue-list')).not.toContainText(/score/i);
   });
 
   test('every queued title has thumbs up / down buttons with accessible names and tooltips', async ({ page }) => {
@@ -103,7 +103,7 @@ test.describe('queue ranking (group 2, read-only)', () => {
     await login(page, 'jordan', 'movienight');
     await page.goto('/group.php?id=2');
 
-    await expect(page.locator('.data-table tbody tr')).toHaveCount(1);
+    await expect(page.locator('.queue-card')).toHaveCount(1);
     await expectCounts(page, '0/0');
   });
 });

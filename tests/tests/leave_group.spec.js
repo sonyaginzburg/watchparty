@@ -109,8 +109,8 @@ test('a member leaves: confirmation, notice, no access, votes and titles handled
 
   await join(page, leaver, code);
   await page.goto(`/group.php?id=${groupId}`);
-  await expect(page.locator('.member-count')).toHaveText('2 members');
-  expect(await voteCounts(page.locator('h2:has-text("Watched") ~ .table-scroll'))).toBe('2/0'); // final votes unchanged
+  await expect(page.locator('.group-members .member-name')).toHaveCount(2);
+  expect(await voteCounts(page.locator('.watched-list'))).toBe('2/0'); // final votes unchanged
 });
 
 test('the person who created the group leaves: same page as anyone, nobody is promoted, the rest carry on', async ({ page }) => {
@@ -138,8 +138,8 @@ test('the person who created the group leaves: same page as anyone, nobody is pr
   for (const user of [a, b]) {
     await login(page, user.username, PASSWORD);
     await page.goto(`/group.php?id=${groupId}`);
-    await expect(page.locator('a:has-text("New join code")')).toBeVisible();
-    await page.locator('button:has-text("Mark watched")').first().click();
+    await expect(page.locator('a:has-text("Get a new code")')).toBeVisible();
+    await page.locator('button:has-text("Watched")').first().click();
     await expect(page.locator('.flash.notice-success')).toContainText('as watched.');
   }
 

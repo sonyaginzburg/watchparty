@@ -831,23 +831,6 @@ p {
 }
 
 /* ---------- Group queue page (group.php) ---------- */
-.group-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .6rem 1.2rem;
-}
-
-.group-header .join-code {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.back-link {
-  display: inline-block;
-  margin: .6rem 0 0;
-}
-
 .rank-badge {
   display: inline-flex;
   align-items: center;
@@ -1260,17 +1243,6 @@ p {
   color: var(--ink);
 }
 
-/* group.php: "Add a title" is the main action (full-size button). */
-.empty-queue p {
-  margin: 0 0 .8rem;
-}
-
-/* group.php: room between the header (whose buttons can wrap onto a second
-   line, e.g. "New join code") and the Queue heading. */
-.group-header {
-  margin-bottom: 2rem;
-}
-
 /* ---------- One-time notices after an action (flash.php, shown by header.php) ---------- */
 /* Sits above the page content; the page's own top padding gives the space below. */
 .flash-area {
@@ -1295,20 +1267,6 @@ main:has(.page .narrow) .flash-area {
   max-width: 34rem;
 }
 
-/* ---------- group.php: join code Copy button (needs JavaScript) ---------- */
-.group-header .join-code code {
-  font: inherit;
-  letter-spacing: .08em;
-  color: var(--ink);
-}
-
-.copy-status {
-  color: #1B4D2F;
-  font-weight: 600;
-  font-size: .95rem;
-}
-
-
 /* .btn sets display:inline-block, which would override the hidden attribute. */
 .copy-code[hidden] {
   display: none;
@@ -1322,56 +1280,7 @@ main:has(.page .narrow) .flash-area {
   gap: .5rem 1.2rem;
 }
 
-/* ---------- group.php: members list ---------- */
-.member-count {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-#members {
-  margin-top: 2.5rem;
-}
-
-.member-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-width: 34rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.member-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .2rem .6rem;
-  padding: .65rem .9rem;
-}
-
-.member-list li + li {
-  border-top: 1px solid var(--line);
-}
-
-/* Usernames can be 30 characters with no spaces, so let them break. */
-.member-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* The date sits on the right, or wraps under a long name on a phone. */
-.member-joined {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: .95rem;
-}
-
-/* ---------- group.php: Leave group button and confirmation ---------- */
-.leave-group {
-  margin: 1.25rem 0 0;
-}
-
+/* ---------- group.php: Leave group confirmation ---------- */
 /* Group names can be 50 characters with no spaces, so let them break. */
 .leave-confirm h1 {
   font-size: clamp(2rem, 6vw, 3rem);
@@ -2151,8 +2060,283 @@ main:has(.page .narrow) .flash-area {
   font-weight: 600;
 }
 
-/* A long group name without spaces breaks instead of making a phone scroll sideways. */
-.group-header h1 {
+/* ---------- Group page: heading, invite card, queue cards, watched list (group.php) ---------- */
+.back-row {
+  margin: 0 0 1.5rem;
+}
+
+.group-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem 2.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.group-title {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+/* Names can be long without any spaces, so let them break. */
+.group-title h1,
+.group-members,
+.queue-info,
+.watched-list > li > div {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.group-title h1 {
+  margin: 0 0 .6rem;
+  font-size: clamp(2.2rem, 6vw, 3.75rem);
+}
+
+.group-members {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+}
+
+.member-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.invite-card {
+  flex: 0 1 21rem;
+  padding: 1.25rem 1.5rem .75rem;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 14px;
+}
+
+.invite-card p {
+  margin: 0;
+}
+
+.invite-card :focus-visible {
+  outline-color: var(--butter);
+}
+
+.invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem 1rem;
+  margin: .25rem 0;
+}
+
+.invite-row code {
+  color: var(--butter);
+  font: 700 2.1rem/1.3 var(--font-display);
+  letter-spacing: .08em;
+}
+
+.copy-status {
+  font-weight: 600;
+  font-size: .95rem;
+}
+
+.invite-card .actions {
+  margin: .6rem 0 .5rem;
+}
+
+.new-code-link,
+.leave-group a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .95rem;
+}
+
+.new-code-link,
+.new-code-link:hover {
+  color: #fff;
+}
+
+.queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.queue-head h2 {
+  margin: 0;
+}
+
+.queue-list,
+.watched-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.queue-list {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Phones and small tablets: poster and details, then the votes, then the actions. */
+.queue-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  gap: .9rem 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+}
+
+.queue-card.is-top {
+  border-color: var(--butter);
+  box-shadow: 0 0 0 2px var(--butter);
+}
+
+.queue-card.is-top .rank-badge {
+  background: var(--butter);
+  color: var(--ink);
+}
+
+.queue-card > .rank-badge {
+  position: absolute;
+  z-index: 1;
+  top: .55rem;
+  left: .55rem;
+}
+
+.queue-poster {
+  align-self: start;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: .35rem;
+  background: #2A2E52;
+  border-radius: 8px;
+  font-size: .8rem;
+}
+
+.queue-info h3,
+.queue-info p {
+  max-width: none;
+  margin: 0 0 .2rem;
+}
+
+.queue-info h3 {
+  font-size: 1.3rem;
+}
+
+.queue-info .queue-extra,
+.watched-list p {
+  color: var(--muted);
+  font-size: .95rem;
+}
+
+.queue-info .pick-label {
+  display: inline-block;
+  margin-bottom: .4rem;
+  padding: .1rem .7rem;
+  background: var(--butter);
+  border-radius: 999px;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.queue-votes,
+.queue-actions {
+  grid-column: 1 / -1;
+}
+
+.queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 860px) {
+  .back-row .btn,
+  .invite-card .btn:not([hidden]),
+  .queue-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .3em;
+    min-height: 44px;
+  }
+
+  .queue-votes .vote-btn {
+    min-height: 44px;
+  }
+
+  .invite-card {
+    flex: 1 1 100%;
+  }
+}
+
+/* Computers: everything in one row, with the actions behind a line. */
+@media (min-width: 861px) {
+  .queue-card {
+    grid-template-columns: auto 5.75rem minmax(0, 1fr) auto 9.5rem;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .queue-card > .rank-badge {
+    position: static;
+  }
+
+  .queue-votes,
+  .queue-actions {
+    grid-column: auto;
+  }
+
+  .queue-actions {
+    flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
+    justify-content: center;
+    padding: 0 0 0 1.25rem;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    text-align: center;
+  }
+
+  .queue-actions .btn {
+    width: 100%;
+  }
+}
+
+.watched-head {
+  margin: 3rem 0 .5rem;
+  font-size: 1.35rem;
+}
+
+.watched-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2rem 1.5rem;
+  padding: .75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.watched-list p {
+  max-width: none;
+  margin: 0;
+}
+
+.leave-group {
+  margin: 2.5rem 0 0;
+}
+
+.leave-group a {
+  color: var(--muted);
 }

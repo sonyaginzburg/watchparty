@@ -31,6 +31,10 @@ in `join_code.php`); after that, joining says "This group is full." All members 
 watched, remove them and make a new join code. The database columns `group_members.role` and
 `watch_groups.owner_id` are left over from when a group had an owner, and nothing reads them.
 
+The group page (`group.php`) shows the queue as one card per title, the top one marked "Tonight's pick",
+and the watched titles in a quieter list below. Its posters use the same `posterBox()` function as the
+home page (in `queue_rank.php`).
+
 The site's two fonts are in `fonts/`, with their licenses.
 
 ## TMDB

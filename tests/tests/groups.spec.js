@@ -151,7 +151,7 @@ test.describe('at most 20 members', () => {
     await tryToJoin(page, names[20], code);
     await expect(page.locator('.error-box li')).toHaveText("You're already a member of that group.");
     await page.goto(`/group.php?id=${groupId}`);
-    await expect(page.locator('.member-count')).toHaveText('22 members');
+    await expect(page.locator('.group-members .member-name')).toHaveCount(22);
     await page.getByRole('button', { name: /^Vote up/ }).click();
     await expect(page.locator('.vote-btn.vote-up')).toHaveClass(/is-active/);
     expect(size(groupId)).toBe(22);

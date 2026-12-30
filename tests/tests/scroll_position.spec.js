@@ -14,18 +14,18 @@ async function longGroup(page) {
     VALUES (${groupId}, LAST_INSERT_ID(), 3, '2026-01-01 10:${String(i).padStart(2, '0')}:00');`).join('\n'));
   await page.goto(`/group.php?id=${groupId}`);
   await page.evaluate(() => document.fonts.ready);
-  return { groupId, tag, row: (n) => page.locator('#queue-scroll tbody tr', { hasText: `Title ${n} ${tag}` }) };
+  return { groupId, tag, row: (n) => page.locator('.queue-card', { hasText: `Title ${n} ${tag}` }) };
 }
 
 // Measured once the fonts are in and the page has been drawn.
 const place = (page) => page.evaluate(async () => {
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-  return [Math.round(window.scrollY), Math.round((document.getElementById('queue-scroll') || {}).scrollLeft || 0)];
+  return [Math.round(window.scrollY), Math.round(window.scrollX)];
 });
 
 // Scrolls the control to the middle of the window, clicks it, waits for the new page and
-// checks that both scroll positions are what they were just before the click.
+// checks that the scroll position is what it was just before the click.
 async function clickAndExpectSamePlace(page, control, what, urlAfter) {
   await control.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
   const before = await place(page);
@@ -49,24 +49,20 @@ for (const [size, width, height] of [['desktop', 1280, 600], ['phone', 375, 667]
   test.describe(size, () => {
     test.use({ viewport: { width, height } });
 
-    test('voting up, down and Clear keep the page and the table where they were', async ({ page }) => {
+    test('voting up, down and Clear keep the page where it was', async ({ page }) => {
       const { row } = await longGroup(page);
       const up = row(11).getByRole('button', { name: /^Vote up/ });
-      const moves = [await clickAndExpectSamePlace(page, up, 'up')];
+      await clickAndExpectSamePlace(page, up, 'up');
       await expect(up).toHaveAttribute('aria-pressed', 'true');
-      moves.push(await clickAndExpectSamePlace(page, row(10).getByRole('button', { name: /^Vote down/ }), 'down'));
-      moves.push(await clickAndExpectSamePlace(page, row(10).getByRole('button', { name: /^Clear/ }), 'clear'));
-      for (const { before, after } of moves) {
-        if (size === 'phone') { expect(before[1]).toBeGreaterThan(100); } // the table is scrolled sideways
-        expect(Math.abs(after[1] - before[1])).toBeLessThanOrEqual(2);
-      }
+      await clickAndExpectSamePlace(page, row(10).getByRole('button', { name: /^Vote down/ }), 'down');
+      await clickAndExpectSamePlace(page, row(10).getByRole('button', { name: /^Clear/ }), 'clear');
     });
 
     test('Remove, Cancel, and confirming a removal keep the place, and the message is in sight', async ({ page }) => {
       const { row, tag } = await longGroup(page);
-      await clickAndExpectSamePlace(page, row(9).getByRole('link', { name: 'Remove', exact: true }), 'Remove', /confirm_remove=/);
+      await clickAndExpectSamePlace(page, row(9).getByRole('link', { name: /^Remove / }), 'Remove', /confirm_remove=/);
       await clickAndExpectSamePlace(page, row(9).getByRole('link', { name: 'Cancel' }), 'Cancel', /id=\d+$/);
-      await clickAndExpectSamePlace(page, row(9).getByRole('link', { name: 'Remove', exact: true }), 'Remove again');
+      await clickAndExpectSamePlace(page, row(9).getByRole('link', { name: /^Remove / }), 'Remove again');
       await clickAndExpectSamePlace(page, row(9).getByRole('button', { name: 'Yes, remove' }), 'Yes, remove', /id=\d+$/);
       await expect(row(9)).toHaveCount(0);
       await expectMessageInSight(page, `Removed Title 9 ${tag} from the queue.`);
@@ -84,7 +80,7 @@ for (const [size, width, height] of [['desktop', 1280, 600], ['phone', 375, 667]
 
     test('Mark watched keeps the place, and the message is in sight', async ({ page }) => {
       const { row, tag } = await longGroup(page);
-      await clickAndExpectSamePlace(page, row(8).getByRole('button', { name: 'Mark watched' }), 'Mark watched');
+      await clickAndExpectSamePlace(page, row(8).getByRole('button', { name: /^Mark .* as watched$/ }), 'Mark watched');
       await expectMessageInSight(page, `Marked Title 8 ${tag} as watched.`);
     });
   });
@@ -93,9 +89,9 @@ for (const [size, width, height] of [['desktop', 1280, 600], ['phone', 375, 667]
 test('New join code: asking, Cancel and confirming keep the place, and the new code is in sight', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 300 }); // low, so the page is scrolled at these buttons
   await longGroup(page);
-  const ask = page.getByRole('link', { name: 'New join code' });
+  const ask = page.getByRole('link', { name: 'Get a new code' });
   await clickAndExpectSamePlace(page, ask, 'New join code', /confirm_newcode=1/);
-  await clickAndExpectSamePlace(page, page.locator('.group-header').getByRole('link', { name: 'Cancel' }), 'Cancel');
+  await clickAndExpectSamePlace(page, page.locator('.invite-card').getByRole('link', { name: 'Cancel' }), 'Cancel');
   await clickAndExpectSamePlace(page, ask, 'New join code again');
   await clickAndExpectSamePlace(page, page.getByRole('button', { name: 'Yes, generate new code' }), 'confirm');
   await expectMessageInSight(page, /^New join code created: [A-Z0-9]{6}\.$/);
@@ -109,7 +105,7 @@ test('Cancel on the "Leave group?" page goes back to where you were', async ({ p
   await expect(page.locator('h1')).toContainText('Leave Scroll');
   expect((await place(page))[0]).toBe(0);
   await page.getByRole('link', { name: 'Cancel' }).click();
-  await expect(page.locator('#members')).toBeVisible();
+  await expect(page.locator('.leave-group')).toBeVisible();
   expect(Math.abs((await place(page))[0] - before[0])).toBeLessThanOrEqual(2);
 });
 
@@ -118,7 +114,7 @@ test('opening a group normally starts at the top, also right after an action els
   await clickAndExpectSamePlace(page, row(11).getByRole('button', { name: /^Vote up/ }), 'up');
   await page.goto('/groups.php');
   await page.locator(`a[href="group.php?id=${groupId}"]`).first().click();
-  await expect(page.locator('#queue-scroll')).toBeVisible();
+  await expect(page.locator('.queue-list')).toBeVisible();
   expect((await place(page))[0]).toBe(0);
 
   // An action whose page never came back here (an expired token goes to Your groups).
@@ -126,14 +122,14 @@ test('opening a group normally starts at the top, also right after an action els
   await row(11).getByRole('button', { name: /^Vote down/ }).click();
   await expect(page).toHaveURL(/groups\.php$/);
   await page.locator(`a[href="group.php?id=${groupId}"]`).first().click();
-  await expect(page.locator('#queue-scroll')).toBeVisible();
+  await expect(page.locator('.queue-list')).toBeVisible();
   expect((await place(page))[0]).toBe(0);
 });
 
 test('at the top of the page the message stays in its usual place', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { row, tag } = await longGroup(page);
-  await row(1).getByRole('button', { name: 'Mark watched' }).click();
+  await row(1).getByRole('button', { name: /^Mark .* as watched$/ }).click();
   await expectMessageInSight(page, `Marked Title 1 ${tag} as watched.`);
   await expect(page.locator('main > .flash-area')).toHaveCount(1);
   await expect(page.locator('.flash-close')).toHaveCount(0);

@@ -156,22 +156,20 @@ test.describe('search.php: buttons and the manual link', () => {
 });
 
 test.describe('group.php', () => {
-  test('"Add a title" is a full-size main button; an empty queue shows the empty-state text and button', async ({ page }) => {
+  test('"Add a title" is a full-size main button; an empty queue shows the empty-state text', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
     const groupId = await createGroup(page, `Flow Empty ${Date.now()}`);
     await page.goto(`/group.php?id=${groupId}`);
 
-    const headerButton = page.locator('.group-header a.btn-add-title');
-    await expect(headerButton).toHaveText('Add a title');
+    const headerButton = page.locator('.queue-head a.btn-add-title');
+    await expect(headerButton).toHaveText('+ Add a title');
     await expect(headerButton).toHaveAttribute('href', `search.php?group=${groupId}`);
     await expect(headerButton).toHaveClass(/\bbtn\b/);
     await expect(headerButton).not.toHaveClass(/btn-small/);
 
-    await expect(page.locator('.empty-queue .empty-state')).toHaveText('Nothing queued yet. Search for a title to add.');
-    const emptyButton = page.locator('.empty-queue a.btn');
-    await expect(emptyButton).toHaveText('Add a title');
-    await expect(emptyButton).toHaveAttribute('href', `search.php?group=${groupId}`);
-    await emptyButton.click();
+    await expect(page.locator('.queue-head + .empty-state')).toHaveText('Nothing queued yet. Search for a title to add.');
+    await expect(page.locator('main a[href^="search.php"]')).toHaveCount(1); // one button, not two
+    await headerButton.click();
     await expect(page).toHaveURL(new RegExp(`search\\.php\\?group=${groupId}$`));
   });
 });

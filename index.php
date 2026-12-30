@@ -87,19 +87,6 @@ function pickMeta($pick) {
 function pickVotes($pick) {
     return voteCounts($pick['ups'], $pick['downs'], $pick['my_vote']);
 }
-// A dark box with the title in it, and the TMDB poster on top if there is one. A poster
-// that doesn't load removes itself (onerror), so the box is what you see. The title is
-// always printed beside it as well, so screen readers skip this one.
-// $lazy: only load it when it is about to scroll into view.
-function pickPoster($pick, $class, $lazy = false) {
-    $img = '';
-    if (tmdbIsPosterPathValid($pick['poster_path'])) {
-        $img = '<img src="https://image.tmdb.org/t/p/w342' . e($pick['poster_path']) . '" alt=""'
-             . ($lazy ? ' loading="lazy"' : '') . ' onerror="this.remove()">';
-    }
-    return '<span class="' . $class . ' no-poster poster-box" aria-hidden="true"><span>' . e($pick['title_name']) . '</span>' . $img . '</span>';
-}
-
 include 'header.php';
 ?>
 
@@ -125,7 +112,7 @@ include 'header.php';
 
     <?php if ($showPicks): $tonight = $topPicks[0]; ?>
     <div class="ticket" id="ticket">
-      <?php echo pickPoster($tonight, 'ticket-poster'); ?>
+      <?php echo posterBox($tonight, 'ticket-poster'); ?>
       <div class="ticket-info">
         <p class="ticket-label">Tonight's pick</p>
         <p class="ticket-title"><?php echo e($tonight['title_name']); ?></p>
@@ -152,7 +139,7 @@ include 'header.php';
           <li>
             <a class="demo-card<?php echo ($i === 0) ? ' is-top' : ''; ?>" href="group.php?id=<?php echo (int) $carouselGroup['group_id']; ?>">
               <span class="demo-rank"><?php echo ($i === 0) ? "Tonight's pick" : '#' . ($i + 1); ?></span>
-              <?php echo pickPoster($pick, 'demo-poster', $i >= 5); ?>
+              <?php echo posterBox($pick, 'demo-poster', $i >= 5); ?>
               <span class="demo-info">
                 <strong class="demo-title"><?php echo e($pick['title_name']); ?></strong>
                 <span class="demo-meta"><?php echo e(pickMeta($pick)); ?></span>

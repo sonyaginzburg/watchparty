@@ -89,14 +89,14 @@ test.describe('one-time notices (flash)', () => {
     await addManualTitle(page, groupId, removeName);
 
     await page.goto(`/group.php?id=${groupId}`);
-    await page.locator('tr', { hasText: watchName }).locator('button:has-text("Mark watched")').click();
+    await page.locator('.queue-card', { hasText: watchName }).locator('button:has-text("Watched")').click();
     await expectShownOnce(page, `Marked ${watchName} as watched.`);
 
-    await page.locator('tr', { hasText: removeName }).locator('a:has-text("Remove")').click();
+    await page.locator('.queue-card', { hasText: removeName }).locator('a:has-text("Remove")').click();
     await page.click('button:has-text("Yes, remove")');
     await expectShownOnce(page, `Removed ${removeName} from the queue.`);
 
-    await page.click('a:has-text("New join code")');
+    await page.click('a:has-text("Get a new code")');
     await page.click('button:has-text("Yes, generate new code")');
     const code = queryTestDb(`SELECT join_code FROM watch_groups WHERE group_id = ${groupId}`)[0].join_code;
     await expectShownOnce(page, `New join code created: ${code}.`);
@@ -217,7 +217,7 @@ test.describe('join code Copy button (group.php)', () => {
   test('every member has the Copy button, not only whoever created the group', async ({ page }) => {
     await login(page, 'jordan', 'movienight'); // maya created Friday Movie Night
     await page.goto('/group.php?id=1');
-    await expect(page.locator('.join-code code')).toHaveText(/^[A-Z0-9]+$/);
+    await expect(page.locator('#join-code-value')).toHaveText(/^[A-Z0-9]+$/);
     await expect(copyButton(page)).toBeVisible();
     await copyButton(page).click();
     await expect(page.locator('#copy-status')).not.toBeEmpty();
@@ -228,7 +228,7 @@ test.describe('join code Copy button (group.php)', () => {
     const page = await context.newPage();
     await login(page, 'maya', 'watchparty123');
     await page.goto('/group.php?id=1');
-    await expect(page.locator('.join-code code')).toBeVisible();
+    await expect(page.locator('#join-code-value')).toBeVisible();
     await expect(page.locator('#copy-code')).toBeHidden();
     await context.close();
   });
@@ -288,7 +288,7 @@ test.describe('join codes: 6 characters, friendly errors, guessing limit', () =>
     await page.click('input[value="Join group"]');
   }
 
-  test('new codes (on create and on "New join code") are 6 characters from the allowed alphabet', async ({ page }) => {
+  test('new codes (on create and on "Get a new code") are 6 characters from the allowed alphabet', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
     for (let i = 0; i < 3; i++) {
       await page.goto('/groups.php');

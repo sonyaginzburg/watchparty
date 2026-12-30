@@ -36,7 +36,7 @@ async function getCsrf(page) {
 }
 
 function rowFor(page, groupTitleId) {
-  return page.locator('tr').filter({ has: page.locator(`input[name="group_title_id"][value="${groupTitleId}"]`) });
+  return page.locator('.queue-card').filter({ has: page.locator(`input[name="group_title_id"][value="${groupTitleId}"]`) });
 }
 
 // The thumbs-up button, found by its accessible name ("Vote up for <title>").
@@ -45,11 +45,11 @@ function voteUp(page, titleName) {
 }
 
 function queueTable(page) {
-  return page.locator('h2:has-text("Queue") ~ .table-scroll');
+  return page.locator('.queue-list');
 }
 
 function watchedTable(page) {
-  return page.locator('h2:has-text("Watched") ~ .table-scroll');
+  return page.locator('.watched-list');
 }
 
 test('marking a title watched: leaves the queue, appears in Watched with a date and its votes, remaining ranking is right', async ({ page }) => {
@@ -74,17 +74,17 @@ test('marking a title watched: leaves the queue, appears in Watched with a date 
 
   await login(page, 'sam', 'popcorn42');
   await page.goto(`/group.php?id=${groupId}`);
-  let titles = await queueTable(page).locator('tbody tr td:nth-child(2) strong').allInnerTexts();
+  let titles = await queueTable(page).locator('h3').allInnerTexts();
   expect(titles).toEqual([nameC, nameB, nameA]);
 
-  await rowFor(page, idB).locator('button:has-text("Mark watched")').click();
+  await rowFor(page, idB).locator('button:has-text("Watched")').click();
   await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
   await expect(page.locator('.flash.notice-success')).toHaveText(`Marked ${nameB} as watched.`);
 
-  titles = await queueTable(page).locator('tbody tr td:nth-child(2) strong').allInnerTexts();
+  titles = await queueTable(page).locator('h3').allInnerTexts();
   expect(titles).toEqual([nameC, nameA]); // B gone, A moved up, C still first
 
-  const watchedRow = watchedTable(page).locator('tbody tr').filter({ hasText: nameB });
+  const watchedRow = watchedTable(page).locator('li').filter({ hasText: nameB });
   expect(await voteCounts(watchedRow)).toBe('1/0'); // B's final votes
   await expect(watchedRow.locator('.vote-count.vote-up')).toHaveClass(/is-active/); // sam's own
   await expect(watchedRow.locator('button')).toHaveCount(0);
@@ -120,7 +120,7 @@ test('a new join code changes; the old code fails to join; the new one works', a
 
   await login(page, 'sam', 'popcorn42');
   await page.goto(`/group.php?id=${groupId}`);
-  await page.click('a:has-text("New join code")');
+  await page.click('a:has-text("Get a new code")');
   await expect(page.locator('body')).toContainText('Replace the join code?');
 
   await page.click('button:has-text("Yes, generate new code")');
@@ -152,16 +152,16 @@ test.describe('all members are equal', () => {
 
     await login(page, 'jordan', 'movienight');
     await page.goto(`/group.php?id=${groupId}`);
-    await rowFor(page, watchId).locator('button:has-text("Mark watched")').click();
+    await rowFor(page, watchId).locator('button:has-text("Watched")').click();
     await expect(page.locator('.flash.notice-success')).toHaveText(`Marked ${watchName} as watched.`);
     await expect(watchedTable(page)).toContainText(watchName);
 
-    await rowFor(page, removeId).getByRole('link', { name: 'Remove', exact: true }).click();
+    await rowFor(page, removeId).getByRole('link', { name: /^Remove / }).click();
     await expect(page.locator('body')).toContainText('Remove this title?'); // still asks first
     await page.locator('button:has-text("Yes, remove")').click();
     await expect(page.locator('.flash.notice-success')).toHaveText(`Removed ${removeName} from the queue.`);
 
-    await page.getByRole('link', { name: 'New join code' }).click();
+    await page.getByRole('link', { name: 'Get a new code' }).click();
     await expect(page.locator('body')).toContainText('Replace the join code?');
     await expect(page.locator('#join-code-value')).toHaveText(joinCode); // asking changes nothing
     await page.click('button:has-text("Yes, generate new code")');
@@ -180,7 +180,7 @@ test.describe('all members are equal', () => {
       controls.push(await page.locator('main a, main button').allInnerTexts());
     }
     expect(controls[0]).toEqual(controls[1]);
-    expect(controls[0].filter((t) => t === 'Mark watched')).toHaveLength(3);
+    expect(controls[0].filter((t) => t === 'Watched')).toHaveLength(3);
   });
 
   test('a new group stores nobody as owner in role', async ({ page }) => {
@@ -251,7 +251,7 @@ test.describe('two members act on the same title', () => {
       const saved = () => queryTestDb(`SELECT status, watched_at FROM group_titles WHERE group_title_id = ${titleId}`);
       const before = saved();
 
-      await page.click(second === 'remove' ? 'button:has-text("Yes, remove")' : 'button:has-text("Mark watched")');
+      await page.click(second === 'remove' ? 'button:has-text("Yes, remove")' : 'button:has-text("Watched")');
       await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
       await expect(page.locator('.flash.notice-warn')).toHaveText(HANDLED);
       expect(saved()).toEqual(before);
@@ -290,7 +290,7 @@ test('a vote on a watched entry is rejected and the votes do not change', async 
 
   await page.goto(`/group.php?id=${groupId}`);
   await voteUp(page, titleName); // 1 up
-  await rowFor(page, titleId).locator('button:has-text("Mark watched")').click(); // frozen at 1
+  await rowFor(page, titleId).locator('button:has-text("Watched")').click(); // frozen at 1
 
   const csrf = await getCsrf(page);
   const response = await page.request.post('/vote.php', {
@@ -299,7 +299,7 @@ test('a vote on a watched entry is rejected and the votes do not change', async 
   expect(response.status()).toBe(403);
 
   await page.goto(`/group.php?id=${groupId}`);
-  const watchedRow = watchedTable(page).locator('tbody tr').filter({ hasText: titleName });
+  const watchedRow = watchedTable(page).locator('li').filter({ hasText: titleName });
   expect(await voteCounts(watchedRow)).toBe('1/0');
 });
 
@@ -370,7 +370,7 @@ test('adding a title that is already under Watched says so', async ({ page }) =>
   await expect(page.locator('.error-box li')).toHaveText("That title is already on this group's list.");
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, titleId).locator('button:has-text("Mark watched")').click();
+  await rowFor(page, titleId).locator('button:has-text("Watched")').click();
   await addAgain();
   await expect(page.locator('.error-box li')).toHaveText("This group has already watched that title. It's under Watched on the group page.");
   expect(queryTestDb(`SELECT group_title_id FROM group_titles WHERE group_id = ${groupId}`)).toHaveLength(1);
@@ -384,7 +384,7 @@ test('removing an already-watched entry: a message, and it stays in Watched', as
   const titleId = await addTitle(page, groupId, titleName);
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, titleId).locator('button:has-text("Mark watched")').click();
+  await rowFor(page, titleId).locator('button:has-text("Watched")').click();
 
   const csrf = await getCsrf(page);
   const response = await page.request.post('/owner_action.php', {
@@ -405,8 +405,8 @@ test('marking the same title watched twice leaves it watched once, with the orig
   const titleId = await addTitle(page, groupId, titleName);
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, titleId).locator('button:has-text("Mark watched")').click();
-  const firstText = await watchedTable(page).locator('tbody tr').filter({ hasText: titleName }).innerText();
+  await rowFor(page, titleId).locator('button:has-text("Watched")').click();
+  const firstText = await watchedTable(page).locator('li').filter({ hasText: titleName }).innerText();
 
   const csrf = await getCsrf(page);
   const response = await page.request.post('/owner_action.php', {
@@ -415,7 +415,7 @@ test('marking the same title watched twice leaves it watched once, with the orig
   expect(await response.text()).toContain(HANDLED);
 
   await page.goto(`/group.php?id=${groupId}`);
-  const rows = watchedTable(page).locator('tbody tr').filter({ hasText: titleName });
+  const rows = watchedTable(page).locator('li').filter({ hasText: titleName });
   await expect(rows).toHaveCount(1);
   expect(await rows.innerText()).toBe(firstText);
 });

@@ -106,7 +106,7 @@ test.describe('top picks for a member', () => {
 
     // Same ordering as the group page's queue table.
     await page.goto(`/group.php?id=${groupId}`);
-    const groupOrder = await page.locator('.data-table').first().locator('tbody tr td:nth-child(2) strong').allTextContents();
+    const groupOrder = await page.locator('.queue-card h3').allTextContents();
     expect(groupOrder).toEqual(expected);
   });
 
@@ -126,8 +126,8 @@ test.describe('top picks for a member', () => {
     expect(await voteCounts(split)).toBe('2/1');
     await expect(split.locator('.vote-count.is-active')).toHaveText('1 down (your vote)');
     await page.goto(`/group.php?id=${groupId}`);
-    expect(await page.locator('#queue-scroll tbody strong').allTextContents()).toEqual([`Liked ${t}`, `Split ${t}`]);
-    expect(await voteCounts(page.locator('#queue-scroll tbody tr').nth(1))).toBe('2/1');
+    expect(await page.locator('.queue-card h3').allTextContents()).toEqual([`Liked ${t}`, `Split ${t}`]);
+    expect(await voteCounts(page.locator('.queue-card').nth(1))).toBe('2/1');
   });
 
   test('a poster that does not load leaves the box with the title, on the card and the ticket', async ({ page }) => {

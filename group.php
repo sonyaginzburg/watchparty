@@ -1,6 +1,7 @@
 <?php
 require 'auth.php';
 require 'db.php';
+require 'tmdb.php';        // for tmdbIsPosterPathValid() only - no TMDB call is made here
 require 'queue_rank.php';
 
 $groupId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
@@ -46,7 +47,7 @@ setcookie('last_group', (string) $groupId, [
 // no votes still appears. The counts and my own vote come from the same single join.
 $queueStmt = $pdo->prepare(
     "SELECT gt.group_title_id, gt.reason, gt.added_at,
-            t.name AS title_name, t.media_type, t.release_year,
+            t.name AS title_name, t.media_type, t.release_year, t.poster_path,
             ge.name AS genre_name,
             u.username AS added_by_name,
             (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')
@@ -62,7 +63,7 @@ $queueStmt = $pdo->prepare(
        LEFT JOIN votes v ON v.group_title_id = gt.group_title_id
       WHERE gt.group_id = ? AND gt.status = 'queued'
       GROUP BY gt.group_title_id, gt.reason, gt.added_at, t.title_id, t.name,
-               t.media_type, t.release_year, ge.name, u.username
+               t.media_type, t.release_year, t.poster_path, ge.name, u.username
       ORDER BY " . QUEUE_ORDER_SQL
 );
 $queueStmt->execute([$currentUserId, $groupId]);
@@ -88,10 +89,10 @@ $watchedStmt->execute([$currentUserId, $groupId]);
 $watched = $watchedStmt->fetchAll();
 
 // Everyone in the group, whoever joined earliest first (user_id breaks a tie).
-// Only what the list shows is selected - never emails. This runs after the
+// Only what the page shows is selected - never emails. This runs after the
 // membership check above, so non-members never get this far.
 $membersStmt = $pdo->prepare(
-    "SELECT u.user_id, u.username, gm.joined_at
+    "SELECT u.user_id, u.username
        FROM group_members gm
        JOIN users u ON u.user_id = gm.user_id
       WHERE gm.group_id = ?
@@ -100,6 +101,20 @@ $membersStmt = $pdo->prepare(
 $membersStmt->execute([$groupId]);
 $members = $membersStmt->fetchAll();
 $memberCount = count($members);
+
+// The "Members: maya (you), jordan" line. Names are escaped here, so they can be
+// joined with commas and printed as they are.
+$memberNames = [];
+foreach ($members as $member) {
+    $memberNames[] = '<span class="member-name">' . e($member['username']) . '</span>'
+                   . ((int) $member['user_id'] === $currentUserId ? ' (you)' : '');
+}
+
+// "Movie · 2019 · Thriller", leaving out what we don't know.
+function titleMeta($row) {
+    $type = ($row['media_type'] === 'show') ? 'TV show' : 'Movie';
+    return implode(' · ', array_filter([$type, $row['release_year'], $row['genre_name']]));
+}
 
 // Inline confirmations, both GET-driven (no data change). An id that isn't in
 // this queue (any more) is ignored silently.
@@ -163,166 +178,125 @@ endif;
 ?>
 <section class="page">
   <div class="wrap">
-    <p class="back-link"><a href="groups.php">&larr; All your groups</a></p>
-    <div class="group-header">
-      <h1><?php echo e($group['name']); ?></h1>
-      <span class="join-code">Join code: <code id="join-code-value"><?php echo e($group['join_code']); ?></code></span>
-      <?php /* Hidden until the script below runs, so it never shows without JavaScript. */ ?>
-      <button type="button" class="btn btn-small btn-ghost copy-code" id="copy-code" hidden
-              aria-label="Copy join code" title="Copy join code">Copy</button>
-      <span class="copy-status" id="copy-status" aria-live="polite"></span>
-      <a class="member-count" href="#members"><?php echo $memberCount . ($memberCount === 1 ? ' member' : ' members'); ?></a>
+    <p class="back-row"><a class="btn btn-small btn-ghost" href="groups.php"><span aria-hidden="true">&larr;</span> All your groups</a></p>
 
-      <?php /* The main action on this page: full-size button, first in line. */ ?>
-      <a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
-
-      <?php if ($confirmNewCode): ?>
-        <span class="actions">
-          <span>Replace the join code? The old one stops working immediately.</span>
-          <form action="owner_action.php" method="post">
-            <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-            <input type="hidden" name="action" value="new_code">
-            <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
-            <button type="submit" class="btn btn-small">Yes, generate new code</button>
-          </form>
-          <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
-        </span>
-      <?php else: ?>
-        <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&confirm_newcode=1">New join code</a>
-      <?php endif; ?>
+    <div class="group-top">
+      <div class="group-title">
+        <h1><?php echo e($group['name']); ?></h1>
+        <p class="group-members">Members: <?php echo implode(', ', $memberNames); ?></p>
+      </div>
+      <div class="invite-card">
+        <p>Invite friends with this code</p>
+        <div class="invite-row">
+          <code id="join-code-value"><?php echo e($group['join_code']); ?></code>
+          <?php /* Hidden until the script below runs, so it never shows without JavaScript. */ ?>
+          <button type="button" class="btn btn-small btn-gold copy-code" id="copy-code" hidden
+                  aria-label="Copy join code" title="Copy join code">Copy</button>
+          <span class="copy-status" id="copy-status" aria-live="polite"></span>
+        </div>
+        <?php if ($confirmNewCode): ?>
+          <p>Replace the join code? The old one stops working immediately.</p>
+          <div class="actions">
+            <form action="owner_action.php" method="post">
+              <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+              <input type="hidden" name="action" value="new_code">
+              <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+              <button type="submit" class="btn btn-small btn-gold">Yes, generate new code</button>
+            </form>
+            <a class="btn btn-small btn-outline-light" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
+          </div>
+        <?php else: ?>
+          <a class="new-code-link" href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_newcode=1">Get a new code</a>
+        <?php endif; ?>
+      </div>
     </div>
 
-    <h2>Queue</h2>
+    <div class="queue-head">
+      <h2>Up next</h2>
+      <a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>"><span aria-hidden="true">+</span> Add a title</a>
+    </div>
     <?php if (!$queue): ?>
-      <div class="empty-queue">
-        <p class="empty-state">Nothing queued yet. Search for a title to add.</p>
-        <p><a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a></p>
-      </div>
+      <p class="empty-state">Nothing queued yet. Search for a title to add.</p>
     <?php else: ?>
-      <div class="table-scroll" id="queue-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Rank</th>
-              <th>Title</th>
-              <th>Genre</th>
-              <th>Streaming on</th>
-              <th>Why watch it</th>
-              <th>Added by</th>
-              <th>Votes</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php $rank = 1; foreach ($queue as $row): ?>
-              <?php $myVote = ($row['my_vote'] !== null) ? (int) $row['my_vote'] : null; ?>
-              <tr>
-                <td><span class="rank-badge"><?php echo $rank++; ?></span></td>
-                <td>
-                  <strong><?php echo e($row['title_name']); ?></strong>
-                  (<?php echo ($row['media_type'] === 'show') ? 'TV show' : 'Movie'; ?><?php echo $row['release_year'] ? ', ' . e($row['release_year']) : ''; ?>)
-                </td>
-                <td><?php echo $row['genre_name'] ? e($row['genre_name']) : '-'; ?></td>
-                <td><?php echo $row['services'] ? e($row['services']) : '-'; ?></td>
-                <td><?php echo $row['reason'] ? e($row['reason']) : '-'; ?></td>
-                <td><?php echo e($row['added_by_name']); ?></td>
-                <td>
-                  <?php /* The buttons' aria-labels replace the numbers inside them, so say the counts here. */ ?>
-                  <span class="visually-hidden"><?php echo (int) $row['ups']; ?> up, <?php echo (int) $row['downs']; ?> down</span>
-                  <form action="vote.php" method="post" class="vote-form">
-                    <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-                    <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
-                    <?php /* Where to come back to if the title is gone by the time this is sent. */ ?>
-                    <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
-                    <button type="submit" name="action" value="up"
-                      class="vote-btn vote-up <?php echo ($myVote === 1) ? 'is-active' : ''; ?>"
-                      aria-label="Vote up for <?php echo e($row['title_name']); ?>" title="Vote up"
-                      aria-pressed="<?php echo ($myVote === 1) ? 'true' : 'false'; ?>"><?php echo thumbIcon('up'); ?><span class="vote-number"><?php echo (int) $row['ups']; ?></span></button>
-                    <button type="submit" name="action" value="down"
-                      class="vote-btn vote-down <?php echo ($myVote === -1) ? 'is-active' : ''; ?>"
-                      aria-label="Vote down for <?php echo e($row['title_name']); ?>" title="Vote down"
-                      aria-pressed="<?php echo ($myVote === -1) ? 'true' : 'false'; ?>"><?php echo thumbIcon('down'); ?><span class="vote-number"><?php echo (int) $row['downs']; ?></span></button>
-                    <button type="submit" name="action" value="clear" class="vote-btn vote-clear"
-                      aria-label="Clear my vote for <?php echo e($row['title_name']); ?>">Clear</button>
-                  </form>
-                </td>
-                <td>
-                  <?php if ($confirmRemoveId === (int) $row['group_title_id']): ?>
-                    <span class="actions">
-                      <span>Remove this title?</span>
-                      <form action="owner_action.php" method="post">
-                        <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-                        <input type="hidden" name="action" value="remove">
-                        <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
-                        <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
-                        <button type="submit" class="btn btn-small">Yes, remove</button>
-                      </form>
-                      <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
-                    </span>
-                  <?php else: ?>
-                    <span class="actions">
-                      <form action="owner_action.php" method="post">
-                        <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-                        <input type="hidden" name="action" value="watch">
-                        <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
-                        <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
-                        <button type="submit" class="btn btn-small btn-ghost">Mark watched</button>
-                      </form>
-                      <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&confirm_remove=<?php echo (int) $row['group_title_id']; ?>">Remove</a>
-                    </span>
-                  <?php endif; ?>
-                </td>
-              </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
+      <?php /* role="list": Safari stops announcing a list once its numbers are hidden with CSS. */ ?>
+      <ol class="queue-list" role="list">
+        <?php foreach ($queue as $i => $row): ?>
+          <?php $myVote = ($row['my_vote'] !== null) ? (int) $row['my_vote'] : null; ?>
+          <li class="queue-card<?php echo ($i === 0) ? ' is-top' : ''; ?>">
+            <span class="rank-badge"><span class="visually-hidden">Rank </span><?php echo $i + 1; ?></span>
+            <?php echo posterBox($row, 'queue-poster', $i >= 3); ?>
+            <div class="queue-info">
+              <?php if ($i === 0): ?><p class="pick-label">Tonight's pick</p><?php endif; ?>
+              <h3><?php echo e($row['title_name']); ?></h3>
+              <p><?php echo e(titleMeta($row)); ?></p>
+              <p class="queue-extra">Added by <?php echo e($row['added_by_name']); ?><?php echo $row['services'] ? ' · Streaming on ' . e($row['services']) : ''; ?></p>
+              <?php if ($row['reason']): ?><p class="queue-extra">Why watch it: <?php echo e($row['reason']); ?></p><?php endif; ?>
+            </div>
+            <div class="queue-votes">
+              <?php /* The buttons' aria-labels replace the numbers inside them, so say the counts here. */ ?>
+              <span class="visually-hidden"><?php echo (int) $row['ups']; ?> up, <?php echo (int) $row['downs']; ?> down</span>
+              <form action="vote.php" method="post" class="vote-form">
+                <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+                <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
+                <?php /* Where to come back to if the title is gone by the time this is sent. */ ?>
+                <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+                <button type="submit" name="action" value="up"
+                  class="vote-btn vote-up <?php echo ($myVote === 1) ? 'is-active' : ''; ?>"
+                  aria-label="Vote up for <?php echo e($row['title_name']); ?>" title="Vote up"
+                  aria-pressed="<?php echo ($myVote === 1) ? 'true' : 'false'; ?>"><?php echo thumbIcon('up'); ?><span class="vote-number"><?php echo (int) $row['ups']; ?></span></button>
+                <button type="submit" name="action" value="down"
+                  class="vote-btn vote-down <?php echo ($myVote === -1) ? 'is-active' : ''; ?>"
+                  aria-label="Vote down for <?php echo e($row['title_name']); ?>" title="Vote down"
+                  aria-pressed="<?php echo ($myVote === -1) ? 'true' : 'false'; ?>"><?php echo thumbIcon('down'); ?><span class="vote-number"><?php echo (int) $row['downs']; ?></span></button>
+                <button type="submit" name="action" value="clear" class="vote-btn vote-clear"
+                  aria-label="Clear my vote for <?php echo e($row['title_name']); ?>">Clear</button>
+              </form>
+            </div>
+            <div class="queue-actions">
+              <?php if ($confirmRemoveId === (int) $row['group_title_id']): ?>
+                <span>Remove this title?</span>
+                <form action="owner_action.php" method="post">
+                  <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+                  <input type="hidden" name="action" value="remove">
+                  <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+                  <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
+                  <button type="submit" class="btn btn-small" aria-label="Yes, remove <?php echo e($row['title_name']); ?>">Yes, remove</button>
+                </form>
+                <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>" aria-label="Cancel removing <?php echo e($row['title_name']); ?>">Cancel</a>
+              <?php else: ?>
+                <form action="owner_action.php" method="post">
+                  <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+                  <input type="hidden" name="action" value="watch">
+                  <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+                  <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
+                  <button type="submit" class="btn btn-small btn-ghost" aria-label="Mark <?php echo e($row['title_name']); ?> as watched">Watched</button>
+                </form>
+                <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_remove=<?php echo (int) $row['group_title_id']; ?>" aria-label="Remove <?php echo e($row['title_name']); ?>">Remove</a>
+              <?php endif; ?>
+            </div>
+          </li>
+        <?php endforeach; ?>
+      </ol>
     <?php endif; ?>
 
-    <h2>Watched</h2>
+    <h2 class="watched-head">Watched</h2>
     <?php if (!$watched): ?>
       <p class="empty-state">Nothing watched yet. When someone marks a title as watched, it moves here.</p>
     <?php else: ?>
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Genre</th>
-              <th>Watched on</th>
-              <th>Final votes</th>
-              <th>Added by</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php foreach ($watched as $row): ?>
-              <tr>
-                <td>
-                  <strong><?php echo e($row['title_name']); ?></strong>
-                  (<?php echo ($row['media_type'] === 'show') ? 'TV show' : 'Movie'; ?><?php echo $row['release_year'] ? ', ' . e($row['release_year']) : ''; ?>)
-                </td>
-                <td><?php echo $row['genre_name'] ? e($row['genre_name']) : '-'; ?></td>
-                <td><?php echo e(date('M j, Y g:i A', strtotime($row['watched_at']))); ?></td>
-                <td><?php echo voteCounts($row['ups'], $row['downs'], $row['my_vote']); ?></td>
-                <td><?php echo e($row['added_by_name']); ?></td>
-              </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
+      <ul class="watched-list" role="list">
+        <?php foreach ($watched as $row): ?>
+          <li>
+            <div>
+              <strong><?php echo e($row['title_name']); ?></strong>
+              <p><?php echo e(titleMeta($row)); ?> · Watched <?php echo e(date('M j, Y g:i A', strtotime($row['watched_at']))); ?> · Added by <?php echo e($row['added_by_name']); ?></p>
+            </div>
+            <?php echo voteCounts($row['ups'], $row['downs'], $row['my_vote']); ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
     <?php endif; ?>
 
-    <h2 id="members">Members</h2>
-    <ul class="member-list">
-      <?php foreach ($members as $member): ?>
-        <li>
-          <strong class="member-name"><?php echo e($member['username']); ?></strong>
-          <?php if ((int) $member['user_id'] === $currentUserId): ?><span class="badge badge-watched">You</span><?php endif; ?>
-          <span class="member-joined">Joined <?php echo e(date('M j, Y', strtotime($member['joined_at']))); ?></span>
-        </li>
-      <?php endforeach; ?>
-    </ul>
-    <p class="leave-group"><a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_leave=1">Leave group</a></p>
+    <p class="leave-group"><a href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_leave=1">Leave group</a></p>
   </div>
 </section>
 <script>
@@ -333,11 +307,10 @@ endif;
 (function () {
   var KEY = 'groupScroll';
   var groupId = <?php echo (int) $group['group_id']; ?>;
-  var table = document.getElementById('queue-scroll');   // scrolls sideways on phones; missing if the queue is empty
 
   function save() {
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({ id: groupId, y: window.scrollY, x: table ? table.scrollLeft : 0 }));
+      sessionStorage.setItem(KEY, JSON.stringify({ id: groupId, y: window.scrollY }));
     } catch (err) { /* storage is turned off: the page opens at the top */ }
   }
 
@@ -365,7 +338,6 @@ endif;
 
   function goBack() {
     window.scrollTo(0, saved.y);
-    if (table) { table.scrollLeft = saved.x; }
   }
 
   // The message ("Removed X...") is at the top of the page, out of sight when you are
