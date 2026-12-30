@@ -247,8 +247,8 @@ test.describe('empty states', () => {
     await expect(page.getByRole('link', { name: 'Create or join a group', exact: true })).toHaveAttribute('href', 'groups.php');
 
     await page.goto('/index.php');
-    await expect(page.locator('.home-next')).toHaveText("You're not in a group yet. Create or join one.");
-    await expect(page.locator('.home-next a')).toHaveAttribute('href', 'groups.php');
+    await expect(page.locator('.v-lede')).toHaveText("You're not in a group yet.");
+    await expect(page.getByRole('link', { name: 'Create or join a group', exact: true })).toHaveAttribute('href', 'groups.php');
   });
 
   test('home page: an empty queue points to search for that group', async ({ page }) => {
@@ -258,22 +258,8 @@ test.describe('empty states', () => {
     const groupId = await createGroup(page, name);
 
     await page.goto('/index.php');
-    await expect(page.locator('.home-next')).toHaveText(`Nothing queued in ${name} yet. Find a title to add.`);
-    await expect(page.locator('.home-next a')).toHaveAttribute('href', `search.php?group=${groupId}`);
-  });
-
-  test('home page: visitors and members with top picks get no "next step" line', async ({ page, context }) => {
-    await page.goto('/logout.php');
-    await page.goto('/index.php');
-    await expect(page.locator('.home-next')).toHaveCount(0); // their buttons are tested in home_visitor.spec.js
-
-    await login(page, 'maya', 'watchparty123');
-    // Other tests make maya join new, empty groups, so pin the home page to
-    // Friday Movie Night (group 1, which has queued titles) with the cookie.
-    await context.addCookies([{ name: 'last_group', value: '1', domain: '127.0.0.1', path: '/' }]);
-    await page.goto('/index.php');
-    await expect(page.locator('#top-picks-heading')).toBeVisible();
-    await expect(page.locator('.home-next')).toHaveCount(0);
+    await expect(page.locator('.v-lede')).toHaveText(`Nothing queued in ${name} yet.`);
+    await expect(page.locator('main').getByRole('link', { name: 'Find a title', exact: true })).toHaveAttribute('href', `search.php?group=${groupId}`);
   });
 
   test('group page: the Watched section explains what will appear there', async ({ page }) => {

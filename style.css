@@ -1857,3 +1857,88 @@ main:has(.page .narrow) .flash-area {
     padding-top: .3rem;
   }
 }
+
+/* ---------- Logged-in home page (index.php) ---------- */
+/* Reuses the logged-out page's hero, ticket, panel and cards. .m-home marks the
+   differences: real titles of any length, up to 5 cards, and posters that may be missing. */
+.m-home h1,
+.m-home h2,
+.m-home .v-lede,
+.m-home .ticket-title,
+.m-home .demo-title,
+.no-poster {
+  overflow-wrap: anywhere;
+}
+
+.m-home .demo-panel h2 {
+  color: #fff;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  margin-bottom: 1.25rem;
+}
+
+.m-home .demo-card {
+  height: 100%;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.m-home .demo-card:hover .demo-title,
+.m-home .demo-card:focus-visible .demo-title {
+  text-decoration: underline;
+}
+
+.m-home .demo-panel :focus-visible {
+  outline-color: var(--butter);
+}
+
+.m-home .demo-info,
+.m-home .demo-meta {
+  display: block;
+}
+
+/* Long titles stop after 3 lines (the full title is on the group page). */
+.m-home .ticket-title,
+.m-home .demo-title,
+.no-poster>span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.m-home .demo-title {
+  font-size: 1.1rem;
+}
+
+.m-home .ticket-poster,
+.m-home .demo-poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  background: #2A2E52;
+}
+
+.no-poster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: .6rem;
+  color: #fff;
+  font: 700 1.05rem/1.25 var(--font-display);
+  text-align: center;
+}
+
+@media (min-width: 641px) {
+  .m-home .demo-queue {
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .m-home .demo-poster.no-poster {
+    align-self: start;
+    padding: .3rem;
+    font-size: .75rem;
+  }
+}

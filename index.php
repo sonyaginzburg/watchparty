@@ -7,9 +7,9 @@ function e($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 
 // Visitors get their own page (home_visitor.php) and never touch the database:
 // it is only opened inside the logged-in branch below.
-$continueGroup = null;  // "Back to <group>": only from a valid last_group cookie
-$carouselGroup = null;  // the group whose top picks fill the slideshow
-$topPicks      = [];    // up to 5 queued titles; empty = show the static slides
+$continueGroup = null;  // the group in a valid last_group cookie
+$carouselGroup = null;  // the group this page is about
+$topPicks      = [];    // up to 5 queued titles, best first
 
 if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
     require 'db.php';
@@ -31,7 +31,7 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
         $continueGroup = $stmt->fetch();
     }
 
-    // 2. Carousel group: the valid cookie group, otherwise the group I joined
+    // 2. Group to show: the valid cookie group, otherwise the group I joined
     //    most recently (group_id breaks a tie on the same join time).
     $carouselGroup = $continueGroup;
     if (!$carouselGroup) {
@@ -72,141 +72,85 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
 }
 $showPicks = (bool) $topPicks;
 
-// Scripts for the home-page slideshow. header.php prints this inside <head>.
-// With a single slide there is nothing to rotate, so the plugin is not started
-// at all (no lone pager dot, no fade loop); that one card simply shows.
-$startSlides = (!$showPicks || count($topPicks) > 1) ? 'true' : 'false';
-$extraHead = <<<HTML
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.8.3/jquery.min.js"></script>
-  <script src="responsiveslides.min.js"></script>
-  <script>
-    $(function () {
-      if (!{$startSlides}) { return; }
-      $(".rslides").responsiveSlides({
-        auto: true,       // change slides automatically
-        speed: 500,       // fade time, in milliseconds
-        timeout: 4000,    // time on each slide, in milliseconds
-        pager: true,      // show the dots under the slideshow
-        pause: true       // pause while the mouse is over it
-      });
-    });
-  </script>
-HTML;
+// The words for one pick, shared by the ticket and the cards.
+function pickMeta($pick) {
+    return (($pick['media_type'] === 'show') ? 'TV show' : 'Movie')
+         . ($pick['genre_name'] ? ' · ' . $pick['genre_name'] : '');
+}
+function pickScore($pick) {
+    $score = (int) $pick['score'];
+    return ($score > 0 ? '+' : '') . $score;
+}
+// The TMDB poster, or a dark box with the title in it when there is none. The
+// title is always printed beside it as well, so screen readers skip this one.
+function pickPoster($pick, $class) {
+    if (tmdbIsPosterPathValid($pick['poster_path'])) {
+        return '<img class="' . $class . '" src="https://image.tmdb.org/t/p/w342' . e($pick['poster_path'])
+             . '" alt="" width="342" height="513">';
+    }
+    return '<span class="' . $class . ' no-poster" aria-hidden="true"><span>' . e($pick['title_name']) . '</span></span>';
+}
+
 include 'header.php';
 ?>
 
-<section class="hero">
-  <div class="wrap hero-grid<?php echo $showPicks ? ' hero-grid-single' : ''; ?>">
-    <div class="hero-copy">
-      <h1>Stop debating. Start watching.</h1>
-      <p class="lede">Make a shared watchlist with your friends, add movies and shows, and vote. The title with the most votes goes to the top of the queue.</p>
-      <?php if ($continueGroup): ?>
-        <p><a href="group.php?id=<?php echo (int) $continueGroup['group_id']; ?>">Back to <?php echo e($continueGroup['name']); ?></a></p>
-      <?php endif; ?>
-
-      <?php /* A clear next step for the cases that only get the static slides. */ ?>
+<section class="v-hero m-home">
+  <div class="wrap<?php echo $showPicks ? ' v-hero-grid' : ''; ?>">
+    <div>
+      <h1>Hi <?php echo e($_SESSION['username'] ?? ''); ?>, what are we watching?</h1>
       <?php if (!$carouselGroup): ?>
-        <p class="home-next">You're not in a group yet. <a href="groups.php">Create or join one</a>.</p>
-      <?php elseif (!$showPicks): ?>
-        <p class="home-next">Nothing queued in <?php echo e($carouselGroup['name']); ?> yet.
-          <a href="search.php?group=<?php echo (int) $carouselGroup['group_id']; ?>">Find a title to add</a>.</p>
+        <p class="v-lede">You're not in a group yet.</p>
+        <div class="actions">
+          <a class="btn btn-gold" href="groups.php">Create or join a group</a>
+        </div>
+      <?php else: ?>
+        <p class="v-lede"><?php echo $showPicks
+            ? "Tonight's pick in " . e($carouselGroup['name']) . ', by votes so far.'
+            : 'Nothing queued in ' . e($carouselGroup['name']) . ' yet.'; ?></p>
+        <div class="actions">
+          <a class="btn btn-gold" href="search.php?group=<?php echo (int) $carouselGroup['group_id']; ?>"><?php echo $showPicks ? 'Add a title' : 'Find a title'; ?></a>
+          <a class="btn btn-outline-light" href="group.php?id=<?php echo (int) $carouselGroup['group_id']; ?>">Open group</a>
+        </div>
       <?php endif; ?>
     </div>
 
-    <?php if (!$showPicks): /* the example queue; the real top picks replace it below */ ?>
-    <div class="hero-queue" id="queue">
-      <ol class="queue">
-        <li class="stub stub-top">
-          <div class="stub-body">
-            <p class="stub-title">Parasite</p>
-            <p class="stub-meta">Movie, 2019. Thriller</p>
-          </div>
-          <div class="stub-score"><strong>+5</strong><span>votes</span></div>
-        </li>
-        <li class="stub">
-          <div class="stub-body">
-            <p class="stub-title">Everything Everywhere All at Once</p>
-            <p class="stub-meta">Movie, 2022. Sci-Fi</p>
-          </div>
-          <div class="stub-score"><strong>+3</strong><span>votes</span></div>
-        </li>
-        <li class="stub">
-          <div class="stub-body">
-            <p class="stub-title">Severance</p>
-            <p class="stub-meta">Show, 2022. Thriller</p>
-          </div>
-          <div class="stub-score"><strong>+1</strong><span>vote</span></div>
-        </li>
-      </ol>
-      <p class="queue-note">An example of a group's queue. The top pick is in red.</p>
+    <?php if ($showPicks): $tonight = $topPicks[0]; ?>
+    <div class="ticket" id="ticket">
+      <?php echo pickPoster($tonight, 'ticket-poster'); ?>
+      <div class="ticket-info">
+        <p class="ticket-label">Tonight's pick</p>
+        <p class="ticket-title"><?php echo e($tonight['title_name']); ?></p>
+        <p class="ticket-meta"><?php echo e(pickMeta($tonight)); ?></p>
+        <p class="ticket-score"><?php echo e(pickScore($tonight)); ?></p>
+      </div>
     </div>
     <?php endif; ?>
   </div>
 </section>
 
 <?php if ($showPicks): ?>
-<section class="slideshow top-picks" aria-labelledby="top-picks-heading">
+<section class="v-demo m-home" aria-labelledby="top-picks-heading">
   <div class="wrap">
-    <h2 id="top-picks-heading">Top picks in <?php echo e($carouselGroup['name']); ?></h2>
-    <ul class="rslides pick-slides">
-      <?php foreach ($topPicks as $i => $pick): ?>
-        <?php
-          $score     = (int) $pick['score'];
-          $scoreText = ($score > 0 ? '+' : '') . $score;
-          $meta      = (($pick['media_type'] === 'show') ? 'TV show' : 'Movie')
-                     . ($pick['release_year'] ? ', ' . $pick['release_year'] : '');
-          $hasPoster = tmdbIsPosterPathValid($pick['poster_path']);
-        ?>
-        <li>
-          <a class="pick-card<?php echo $hasPoster ? ' pick-card-poster' : ' pick-card-text'; ?>"
-             href="group.php?id=<?php echo (int) $carouselGroup['group_id']; ?>">
-            <?php if ($hasPoster): ?>
-              <img class="pick-poster" src="https://image.tmdb.org/t/p/w342<?php echo e($pick['poster_path']); ?>"
-                   alt="<?php echo e($pick['title_name']); ?>">
-            <?php endif; ?>
-            <span class="pick-body">
-              <span class="pick-rank">#<?php echo $i + 1; ?></span>
-              <span class="pick-title"><?php echo e($pick['title_name']); ?></span>
-              <span class="pick-meta"><?php echo e($meta); ?><?php echo $pick['genre_name'] ? ' &middot; ' . e($pick['genre_name']) : ''; ?></span>
-              <span class="pick-score"><strong><?php echo e($scoreText); ?></strong> <?php echo (abs($score) === 1) ? 'vote' : 'votes'; ?></span>
-            </span>
-          </a>
-        </li>
-      <?php endforeach; ?>
-    </ul>
-  </div>
-</section>
-<?php else: ?>
-<section class="slideshow" aria-label="About WatchParty">
-  <div class="wrap">
-    <ul class="rslides">
-      <li><img src="images/slide1.png" alt="Stop debating. Start watching. One shared list, one vote each, one pick."></li>
-      <li><img src="images/slide2.png" alt="Make a group and bring your crew with a join code."></li>
-      <li><img src="images/slide3.png" alt="Add the movies and shows you want to watch, with a note on why."></li>
-      <li><img src="images/slide4.png" alt="Vote up or down. The top score is tonight's pick."></li>
-    </ul>
+    <div class="demo-panel">
+      <h2 id="top-picks-heading">Top picks in <?php echo e($carouselGroup['name']); ?></h2>
+      <ol class="demo-queue">
+        <?php foreach ($topPicks as $i => $pick): ?>
+          <li>
+            <a class="demo-card<?php echo ($i === 0) ? ' is-top' : ''; ?>" href="group.php?id=<?php echo (int) $carouselGroup['group_id']; ?>">
+              <span class="demo-rank"><?php echo ($i === 0) ? "Tonight's pick" : '#' . ($i + 1); ?></span>
+              <?php echo pickPoster($pick, 'demo-poster'); ?>
+              <span class="demo-info">
+                <strong class="demo-title"><?php echo e($pick['title_name']); ?></strong>
+                <span class="demo-meta"><?php echo e(pickMeta($pick)); ?></span>
+              </span>
+              <span class="demo-foot"><span class="demo-score"><?php echo e(pickScore($pick)); ?></span></span>
+            </a>
+          </li>
+        <?php endforeach; ?>
+      </ol>
+    </div>
   </div>
 </section>
 <?php endif; ?>
-
-<section class="how" id="how">
-  <div class="wrap">
-    <h2>How WatchParty works</h2>
-    <ol class="how-steps">
-      <li>
-        <h3>Make or join a group</h3>
-        <p>Create a group and share its join code, or enter a code a friend sent you.</p>
-      </li>
-      <li>
-        <h3>Add what you want to watch</h3>
-        <p>Search for any movie or show and add it to the group's list with a note on why.</p>
-      </li>
-      <li>
-        <h3>Vote and pick</h3>
-        <p>Everyone votes up or down. The highest score is tonight's pick.</p>
-      </li>
-    </ol>
-  </div>
-</section>
 
 <?php include 'footer.php'; ?>

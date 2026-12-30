@@ -1,11 +1,9 @@
-// Home-page carousel fed from the database (index.php). All titles here are
-// invented and inserted straight into watchparty_test. No timing or
-// auto-advance assertions: only what is rendered.
+// The logged-in home page (index.php): greeting, ticket and top-pick cards from
+// the database. All titles are invented and inserted straight into watchparty_test.
 const { test, expect } = require('@playwright/test');
 const { uniqueUsername, login, createGroup } = require('../helpers/users');
 const { queryTestDb, execTestDb } = require('../helpers/db');
 
-const STATIC_SLIDES = ['images/slide1.png', 'images/slide2.png', 'images/slide3.png', 'images/slide4.png'];
 const VOTERS = [1, 2, 3]; // maya, jordan, sam: enough for scores from -3 to +3
 
 const sql = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -52,17 +50,13 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://image.tmdb.org/**', (route) => route.fulfill({ status: 404, body: '' }));
 });
 
-const cardTitles = (page) => page.locator('.pick-slides .pick-title').allTextContents();
+const cardTitles = (page) => page.locator('.demo-title').allTextContents();
 
-async function expectStaticSlides(page) {
-  const imgs = page.locator('.slideshow .rslides img');
-  await expect(imgs).toHaveCount(4);
-  for (let i = 0; i < 4; i++) {
-    await expect(imgs.nth(i)).toHaveAttribute('src', STATIC_SLIDES[i]);
-  }
-  await expect(page.locator('.pick-card')).toHaveCount(0);
-  await expect(page.locator('#top-picks-heading')).toHaveCount(0);
-  await expect(page.locator('#queue .stub')).toHaveCount(3); // the example queue stays
+// Nothing to show yet: the hero with buttons only, and none of the old slides.
+async function expectHeroOnly(page, username, lede) {
+  await expect(page.locator('h1')).toHaveText(`Hi ${username}, what are we watching?`);
+  await expect(page.locator('.v-lede')).toHaveText(lede);
+  await expect(page.locator('#ticket, .demo-card, #top-picks-heading, .rslides, #queue, .how, main img')).toHaveCount(0);
 }
 
 test.describe('top picks for a member', () => {
@@ -84,14 +78,24 @@ test.describe('top picks for a member', () => {
       `The Gravel Waltz ${tag}`, `Moonlit Spoon Duel ${tag}`, `Unvoted Pebble ${tag}`, `Grumbling Kettles ${tag}`,
     ];
     expect(await cardTitles(page)).toEqual(expected);
-    expect(await page.locator('.pick-rank').allTextContents()).toEqual(['#1', '#2', '#3', '#4']);
-    expect(await page.locator('.pick-score strong').allTextContents()).toEqual(['+3', '+1', '0', '-1']);
-    const links = page.locator('.pick-card');
+    expect(await page.locator('.demo-rank').allTextContents()).toEqual(["Tonight's pick", '#2', '#3', '#4']);
+    expect(await page.locator('.demo-score').allTextContents()).toEqual(['+3', '+1', '0', '-1']);
+    const links = page.locator('.demo-card');
     for (let i = 0; i < 4; i++) {
       await expect(links.nth(i)).toHaveAttribute('href', `group.php?id=${groupId}`);
+      await expect(links.nth(i)).toBeVisible(); // all at once: no slideshow
     }
-    // The real carousel replaces the example "+5" queue.
-    await expect(page.locator('#queue')).toHaveCount(0);
+    await expect(page.locator('.demo-card.is-top')).toHaveCount(1);
+    await expect(page.locator('.rslides, .rslides_tabs, .vote-btn, #queue')).toHaveCount(0);
+
+    // The greeting, the buttons and the ticket are about the same group and title.
+    await expect(page.locator('h1')).toHaveText('Hi sam, what are we watching?');
+    await expect(page.locator('.v-lede')).toHaveText(`Tonight's pick in ${name}, by votes so far.`);
+    await expect(page.getByRole('link', { name: 'Add a title', exact: true })).toHaveAttribute('href', `search.php?group=${groupId}`);
+    await expect(page.getByRole('link', { name: 'Open group', exact: true })).toHaveAttribute('href', `group.php?id=${groupId}`);
+    await expect(page.locator('.ticket-title')).toHaveText(expected[0]);
+    await expect(page.locator('.ticket-meta')).toHaveText('Movie');
+    await expect(page.locator('.ticket-score')).toHaveText('+3');
 
     // Same ordering as the group page's queue table.
     await page.goto(`/group.php?id=${groupId}`);
@@ -132,7 +136,7 @@ test.describe('top picks for a member', () => {
     expect(await cardTitles(page)).toEqual([`Still Queued Quarry ${t}`]);
   });
 
-  test('a valid poster gives an image card; no poster or an invalid one gives a text card', async ({ page }) => {
+  test('a valid poster shows on the card and the ticket; no poster or an invalid one gives a box with the title', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
     const groupId = await createGroup(page, `Carousel Posters ${Date.now()}`);
     const t = Date.now();
@@ -143,50 +147,72 @@ test.describe('top picks for a member', () => {
     ]);
 
     await page.goto('/index.php');
-    const cards = page.locator('.pick-card');
+    const cards = page.locator('.demo-card');
     await expect(cards).toHaveCount(3);
+    const src = 'https://image.tmdb.org/t/p/w342/pelican-poster.jpg';
+    await expect(cards.nth(0).locator('img.demo-poster')).toHaveAttribute('src', src);
+    await expect(page.locator('#ticket img.ticket-poster')).toHaveAttribute('src', src);
+    await expect(page.locator('.ticket-meta')).toHaveText('Movie · Comedy');
 
-    await expect(cards.nth(0)).toHaveClass(/pick-card-poster/);
-    const img = cards.nth(0).locator('img.pick-poster');
-    await expect(img).toHaveAttribute('src', 'https://image.tmdb.org/t/p/w342/pelican-poster.jpg');
-    await expect(img).toHaveAttribute('alt', `Poster Pelican ${t}`);
-
-    await expect(cards.nth(1)).toHaveClass(/pick-card-text/);
     await expect(cards.nth(1).locator('img')).toHaveCount(0);
-    await expect(cards.nth(1).locator('.pick-meta')).toHaveText('Movie, 2015 · Drama');
+    await expect(cards.nth(1).locator('.no-poster')).toHaveText(`Plain Pelican ${t}`);
+    await expect(cards.nth(1).locator('.demo-meta')).toHaveText('Movie · Drama');
 
     // Invalid poster path: never turned into an image URL.
-    await expect(cards.nth(2)).toHaveClass(/pick-card-text/);
     await expect(cards.nth(2).locator('img')).toHaveCount(0);
-    await expect(cards.nth(2).locator('.pick-meta')).toHaveText('TV show');
+    await expect(cards.nth(2).locator('.no-poster')).toHaveText(`Sneaky Pelican ${t}`);
+    await expect(cards.nth(2).locator('.demo-meta')).toHaveText('TV show');
     expect(await page.content()).not.toContain('evil.jpg');
+
+    // The top title without a poster: the ticket gets the box too.
+    execTestDb(`UPDATE titles SET poster_path = NULL WHERE name = 'Poster Pelican ${t}';`);
+    await page.goto('/index.php');
+    await expect(page.locator('#ticket img')).toHaveCount(0);
+    await expect(page.locator('#ticket .no-poster')).toHaveText(`Poster Pelican ${t}`);
+  });
+
+  test('a title with HTML in it is shown as text on the ticket and the card', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `Carousel Escape ${Date.now()}`);
+    const name = `<b id="sneaky">Bold</b> & "Quoted" ${Date.now()}`;
+    seedQueue(groupId, [{ name, score: 1, addedAt: '2026-01-01 10:00:00' }]);
+    await page.goto('/index.php');
+    await expect(page.locator('.ticket-title')).toHaveText(name);
+    await expect(page.locator('.demo-title')).toHaveText(name);
+    await expect(page.locator('#sneaky')).toHaveCount(0);
   });
 });
 
-test.describe('fallback to the static slides', () => {
-  test('logged out: none of the members carousel, its slides or its example queue (see home_visitor.spec.js)', async ({ page }) => {
+test.describe('nothing to show yet', () => {
+  test('logged out: none of the members page (see home_visitor.spec.js)', async ({ page }) => {
     await page.goto('/index.php');
-    await expect(page.locator('.pick-card, #top-picks-heading, #queue, .slideshow, img[src^="images/slide"]')).toHaveCount(0);
+    await expect(page.locator('.m-home, #top-picks-heading')).toHaveCount(0);
   });
 
-  test('logged in but in no group', async ({ page }) => {
-    await registerAndLogin(page);
+  test('in no group: one button, to create or join one', async ({ page }) => {
+    const username = await registerAndLogin(page);
     await page.goto('/index.php');
-    await expectStaticSlides(page);
+    await expectHeroOnly(page, username, "You're not in a group yet.");
+    await expect(page.locator('main a')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Create or join a group', exact: true })).toHaveAttribute('href', 'groups.php');
   });
 
-  test('the group has no queued titles', async ({ page }) => {
+  test('an empty queue (only watched titles): Find a title and Open group', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
-    const groupId = await createGroup(page, `Carousel Empty ${Date.now()}`); // now sam's most recent group
+    const name = `Carousel <Empty> ${Date.now()}`;
+    const groupId = await createGroup(page, name); // now sam's most recent group
     seedQueue(groupId, [
       { name: `Only Watched Wharf ${Date.now()}`, score: 2, addedAt: '2026-01-01 10:00:00', status: 'watched' },
     ]);
     await page.goto('/index.php');
-    await expectStaticSlides(page);
+    await expectHeroOnly(page, 'sam', `Nothing queued in ${name} yet.`);
+    await expect(page.locator('main a')).toHaveCount(2);
+    await expect(page.locator('main').getByRole('link', { name: 'Find a title', exact: true })).toHaveAttribute('href', `search.php?group=${groupId}`);
+    await expect(page.getByRole('link', { name: 'Open group', exact: true })).toHaveAttribute('href', `group.php?id=${groupId}`);
   });
 });
 
-test.describe('which group the carousel uses', () => {
+test.describe('which group the page shows', () => {
   test('a non-member or garbage last_group cookie is ignored; the most recently joined group is used', async ({ page, context }) => {
     await registerAndLogin(page);
     const name = `Carousel Mine ${Date.now()}`;
@@ -198,7 +224,7 @@ test.describe('which group the carousel uses', () => {
       await context.addCookies([{ name: 'last_group', value, domain: '127.0.0.1', path: '/' }]);
       await page.goto('/index.php');
       await expect(page.locator('#top-picks-heading')).toHaveText(`Top picks in ${name}`);
-      await expect(page.locator('body')).not.toContainText('Back to');
+      await expect(page.getByRole('link', { name: 'Open group', exact: true })).toHaveAttribute('href', `group.php?id=${groupId}`);
     }
   });
 
@@ -220,55 +246,49 @@ test.describe('which group the carousel uses', () => {
   });
 });
 
-test.describe('card layout', () => {
+test.describe('layout', () => {
   const LONG_TITLE = 'The Extraordinarily Long and Winding Chronicle of the Seventeen Reluctant Lighthouse '
-    + 'Keepers Who Accidentally Founded a Marching Band on the Far Side of the Fog '
+    + 'Keepers Who Accidentally Founded a Marching Band '
     + 'Supercalifragilisticexpialidociouslyunbreakablewordthatgoesonandonandon';
 
-  // The title must stay inside the card (wrapped/clipped), and the card keeps its fixed height.
-  async function expectTitleInsideCard(page, cardHeight) {
-    const card = page.locator('.pick-card').first();
-    const title = card.locator('.pick-title');
-    const c = await card.boundingBox();
-    const ti = await title.boundingBox();
-    expect(Math.round(c.height)).toBe(cardHeight);
-    expect(ti.x + ti.width).toBeLessThanOrEqual(c.x + c.width + 1);
-    expect(ti.y + ti.height).toBeLessThanOrEqual(c.y + c.height + 1);
-    // Nothing overflows sideways inside the card.
-    const overflow = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
-    // Clipped to at most 3 lines.
-    const lines = await title.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
-    expect(lines).toBeLessThanOrEqual(3.05);
-  }
+  test('long titles, names and usernames fit at every width: no sideways scrolling, titles at most 3 lines', async ({ page }) => {
+    const username = uniqueUsername('W').padEnd(30, 'W');
+    execTestDb(`INSERT INTO users (username, email, password_hash)
+                SELECT '${username}', '${username}@example.com', password_hash FROM users WHERE username = 'sam';`);
+    await login(page, username, 'popcorn42');
+    const groupId = await createGroup(page, `G${Date.now()}`.padEnd(50, 'W'));
+    const t = Date.now();
+    seedQueue(groupId, [5, 4, 3, 2, 1].map((n) => ({
+      name: `${n} ${LONG_TITLE} ${t}`.slice(0, 200), score: n % 4, addedAt: '2026-01-01 10:00:00', genreId: 4,
+      poster: n % 2 ? '/long-title-poster.jpg' : null,
+    })));
 
-  test('a very long title is wrapped and clipped inside the card, desktop and phone, text and poster card', async ({ page }) => {
-    await login(page, 'sam', 'popcorn42');
-    const groupId = await createGroup(page, `Carousel Long ${Date.now()}`);
-    const name = `${LONG_TITLE} ${Date.now()}`.slice(0, 200); // titles.name is VARCHAR(200)
-    seedQueue(groupId, [{ name, score: 1, addedAt: '2026-01-01 10:00:00', year: 2024, genreId: 1 }]);
+    for (const width of [1280, 768, 375, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/index.php');
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('.demo-card')).toHaveCount(5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}`).toBeLessThanOrEqual(0);
 
-    // A single slide: the plugin is not started, so no pager dots.
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/index.php');
-    await expect(page.locator('.pick-card')).toHaveCount(1);
-    await expect(page.locator('.rslides_tabs')).toHaveCount(0);
-    await expect(page.locator('.pick-title')).toHaveText(name); // full text is in the page, only visually clipped
-    await expectTitleInsideCard(page, 340);
-
-    await page.setViewportSize({ width: 375, height: 740 });
-    await page.goto('/index.php');
-    await expectTitleInsideCard(page, 260);
-
-    // Same title as a poster card (narrower text column).
-    const titleId = queryTestDb(`SELECT title_id FROM group_titles WHERE group_id = ${groupId}`)[0].title_id;
-    execTestDb(`UPDATE titles SET poster_path = '/long-title-poster.jpg' WHERE title_id = ${titleId};`);
-    await page.goto('/index.php');
-    await expect(page.locator('.pick-card-poster')).toHaveCount(1);
-    await expectTitleInsideCard(page, 260);
-
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/index.php');
-    await expectTitleInsideCard(page, 340);
+      const problems = await page.evaluate(() => {
+        const bad = [];
+        // offsetHeight ignores the ticket's tilt, which would make a box look taller.
+        for (const el of document.querySelectorAll('.ticket-title, .demo-title, .no-poster > span')) {
+          if (el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight) > 3.1) { bad.push('lines: ' + el.className); }
+        }
+        for (const card of document.querySelectorAll('.demo-card')) {
+          const c = card.getBoundingClientRect();
+          for (const el of card.querySelectorAll('.demo-title, .demo-poster, .demo-score')) {
+            const r = el.getBoundingClientRect();
+            if (r.right > c.right + 1 || r.bottom > c.bottom + 1) { bad.push('outside card: ' + el.className); }
+          }
+        }
+        for (const el of document.querySelectorAll('main a')) {
+          if (el.offsetHeight < 44) { bad.push('under 44px: ' + el.textContent.trim()); }
+        }
+        return bad;
+      });
+      expect(problems, `${width}`).toEqual([]);
+    }
   });
 });

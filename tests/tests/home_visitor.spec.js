@@ -200,8 +200,7 @@ test('logged in, the home page is still the members one', async ({ page, context
   await login(page, 'maya', 'watchparty123');
   await context.addCookies([{ name: 'last_group', value: '1', domain: '127.0.0.1', path: '/' }]);
   await page.goto('/index.php');
-  await expect(page.locator('h1')).toHaveText('Stop debating. Start watching.');
+  await expect(page.locator('h1')).toHaveText('Hi maya, what are we watching?');
   await expect(page.locator('#top-picks-heading')).toHaveText('Top picks in Friday Movie Night');
-  await expect(page.locator('.how h2')).toHaveText('How WatchParty works');
-  await expect(page.locator('.v-hero, .v-demo, .v-steps, .v-cta, #steps-slides')).toHaveCount(0);
+  await expect(page.locator('.v-kicker, .v-demo-try, .vote-btn, .v-steps, .v-cta, #steps-slides')).toHaveCount(0);
 });

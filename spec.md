@@ -48,7 +48,7 @@ There is no site-wide admin role. "Owner" is per group.
    d. A confirmation page shows the saved data (with the poster for TMDB titles).
 5. **Vote.** On the group's queue each member can vote +1 or -1 per title, change their vote, or clear it. The queue is sorted by score (sum of votes), ties broken by earliest added.
 6. **Watch.** The owner marks the top title as watched. It leaves the queue and appears in the group's Watched history.
-7. **Home carousel.** For a logged-in member, the home-page slideshow shows the top 5 queued titles of their group: the `last_group` cookie's group if it is valid and they are a member, otherwise the group they joined most recently. Members in no group and an empty queue get the static slides. Visitors get their own page with a three-step slideshow.
+7. **Home page.** For a logged-in member, the home page shows the top 5 queued titles of their group: the `last_group` cookie's group if it is valid and they are a member, otherwise the group they joined most recently. Members in no group, or with an empty queue, get a button for the next step instead. Visitors get their own page with a three-step slideshow.
 8. **Leave a group.** Any member can leave from the group page, after a confirmation page. Their votes on queued titles are removed; their votes on watched titles and the titles they added stay. If the owner leaves, the longest-standing member (earliest `joined_at`, ties by `user_id`) becomes the owner. If the only member leaves, the group is deleted with its list, votes and memberships; catalog `titles` stay. All in one transaction. They can rejoin with the join code.
 9. **Contact Us.** Any visitor can send a message. It is emailed via PHPMailer and also saved to the database.
 
@@ -56,7 +56,7 @@ There is no site-wide admin role. "Owner" is per group.
 
 | File | Auth | Purpose |
 |---|---|---|
-| `index.php` | public | Home page. Members: top-picks carousel or static slides. Visitors: `home_visitor.php` (included by `index.php`): hero with a "tonight's pick" ticket, an example queue to try, the three-step slideshow, and sign-up buttons |
+| `index.php` | public | Home page. Members: greeting, buttons, a ticket with the top title and up to 5 top-pick cards. Visitors: `home_visitor.php` (included by `index.php`): hero with a "tonight's pick" ticket, an example queue to try, the three-step slideshow, and sign-up buttons |
 | `queue_rank.php` | n/a | The queue's score and order (SQL fragments), shared by `group.php` and `index.php` |
 | `register.php` | public | Create account |
 | `login.php` / `logout.php` | public / member | Session login/logout |
@@ -123,11 +123,11 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 
 - One stylesheet, `css/style.css`, with shared variables for colors and type.
 - Every page includes `header.php` (logo, menu), and `footer.php` (copyright, the Contact link, TMDB attribution). Contact lives in the footer, not the main menu. The menu underlines the current page in gold (`aria-current`, set in `menu.php`); the footer is centered.
-- **jQuery slideshow:** the ResponsiveSlides plugin on the home page.
-  - **Members:** up to 5 cards for their group's top queued titles. The heading is "Top picks in \<group\>". The cards use the same ranking as `group.php`, from the shared `queue_rank.php`. Each card shows the rank, the score, and the poster (only if `poster_path` passes `tmdbIsPosterPathValid()`; it is hotlinked from `image.tmdb.org`, with the title as alt text) or else a text card with name, type, year and genre. Each card links to the group page. Cards have a fixed height (340px, 260px on phones), and long titles wrap and are clipped after 3 lines. With a single card the plugin is not started.
+- **Home page.** The jQuery slideshow (the ResponsiveSlides plugin) is on the logged-out page only.
+  - **Members:** "Hi \<username\>, what are we watching?", buttons for the group, a gold ticket with its top queued title, and "Top picks in \<group\>": up to 5 cards, all visible, each linking to the group page. No voting here. The ranking is the same as `group.php`, from the shared `queue_rank.php`. Each card shows the rank, poster, title, type, genre and score. The poster shows only if `poster_path` passes `tmdbIsPosterPathValid()` (hotlinked from `image.tmdb.org`); otherwise a dark box shows the title. Long titles are cut after 3 lines.
   - **Visitors:** the "Three steps to tonight's pick" section, one step at a time every 2.5 seconds, with dots and a Pause/Play button. The plugin has no pause command, so it runs with `auto: false` and a small timer in `home_visitor.php` clicks the next dot. It pauses on hover and keyboard focus, and starts paused when the visitor prefers reduced motion. Without JavaScript all three steps show as a list.
   - **Visitor voting demo:** three invented movies with thumbs up/down in jQuery only. Nothing is sent or saved; the cards re-sort (ties keep their original order) and the hero ticket shows the top one.
-  - **Fallback:** members in no group and an empty queue see the four static image slides plus the example "ticket stub" queue in the hero. The example queue is hidden when the real carousel shows.
+  - **Nothing to show:** a member in no group gets "Create or join a group"; with an empty queue, "Find a title" and "Open group". No ticket and no cards.
   - **Privacy:** for visitors the page never opens the database.
   - **Cookie:** a tampered or non-member `last_group` cookie is ignored.
 - **jQuery menu:** a responsive dropdown/toggle navigation menu (see ADR-0011 for the plugin decision).
@@ -148,7 +148,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | 8 | Cookie | `last_group` set in `group.php`, used on `groups.php` / `index.php` |
 | 9 | List of data from a table | `group.php` (ranked queue), with preloaded seed data |
 | 10 | Secure login | Login protects groups, queue, add and vote pages. Logins stored in `users` (hashed). |
-| 11 | jQuery slideshow | `index.php`, ResponsiveSlides (members see their group's top 5 from the database; visitors see the three steps) |
+| 11 | jQuery slideshow | `index.php`, ResponsiveSlides: the three steps on the logged-out home page (`home_visitor.php`). Log out to see it |
 | 12 | jQuery menu | `includes/menu.php` + `js/menu.js` |
 | 13 | Extras | TMDB integration, up/down voting, join codes, CSRF protection |
 

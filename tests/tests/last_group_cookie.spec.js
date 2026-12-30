@@ -50,11 +50,12 @@ test.describe('reading the cookie', () => {
     await expect(page.locator('body')).toContainText('Continue where you left off: Friday Movie Night');
   });
 
-  test('index.php shows the back link for a logged-in member', async ({ page }) => {
+  test('index.php shows the group from the cookie for a logged-in member', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
     await page.goto('/group.php?id=1'); // sets the cookie
     await page.goto('/index.php');
-    await expect(page.locator('body')).toContainText('Back to Friday Movie Night');
+    await expect(page.locator('#top-picks-heading')).toHaveText('Top picks in Friday Movie Night');
+    await expect(page.getByRole('link', { name: 'Open group', exact: true })).toHaveAttribute('href', 'group.php?id=1');
   });
 
   test('add_title.php falls back to the cookie when no ?group= is given', async ({ page }) => {
@@ -76,7 +77,8 @@ test.describe('a tampered cookie is ignored everywhere', () => {
     await expect(page.locator('body')).not.toContainText('Continue where you left off');
 
     await page.goto('/index.php');
-    await expect(page.locator('body')).not.toContainText('Back to');
+    await expect(page.locator('main a[href="group.php?id=2"]')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('Apartment 4B');
 
     await page.goto('/add_title.php');
     await expect(page.locator('#group_id')).toHaveValue('');
@@ -91,8 +93,8 @@ test.describe('a tampered cookie is ignored everywhere', () => {
     await page.goto('/groups.php');
     await expect(page.locator('body')).not.toContainText('Continue where you left off');
 
-    await page.goto('/index.php');
-    await expect(page.locator('body')).not.toContainText('Back to');
+    await page.goto('/index.php'); // falls back to a real group, with no error
+    await expect(page.getByRole('link', { name: 'Open group', exact: true })).toHaveAttribute('href', /^group\.php\?id=\d+$/);
 
     await page.goto('/add_title.php');
     await expect(page.locator('#group_id')).toHaveValue('');
@@ -105,6 +107,6 @@ test.describe('logged-out visitors', () => {
       { name: 'last_group', value: '1', domain: '127.0.0.1', path: '/' },
     ]);
     await page.goto('/index.php');
-    await expect(page.locator('body')).not.toContainText('Back to');
+    await expect(page.locator('main a[href^="group.php"]')).toHaveCount(0);
   });
 });
