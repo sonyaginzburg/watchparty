@@ -43,11 +43,17 @@ test.describe('not setting the cookie', () => {
 });
 
 test.describe('reading the cookie', () => {
-  test('groups.php shows the continue link', async ({ page }) => {
+  test('groups.php tags the group I opened last, and only that one', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
     await page.goto('/group.php?id=1'); // sets the cookie
     await page.goto('/groups.php');
-    await expect(page.locator('body')).toContainText('Continue where you left off: Friday Movie Night');
+    await expect(page.locator('.group-card .badge')).toHaveText(['Last visited']);
+    await expect(page.locator('.group-card', { has: page.locator('.badge') }).locator('h2')).toHaveText('Friday Movie Night');
+    await expect(page.locator('main')).not.toContainText('Continue where you left off');
+
+    await page.goto('/group.php?id=2'); // the tag moves along
+    await page.goto('/groups.php');
+    await expect(page.locator('.group-card', { has: page.locator('.badge') }).locator('h2')).toHaveText('Apartment 4B');
   });
 
   test('index.php shows the group from the cookie for a logged-in member', async ({ page }) => {
@@ -74,7 +80,7 @@ test.describe('a tampered cookie is ignored everywhere', () => {
     ]);
 
     await page.goto('/groups.php');
-    await expect(page.locator('body')).not.toContainText('Continue where you left off');
+    await expect(page.locator('.group-card .badge')).toHaveCount(0);
 
     await page.goto('/index.php');
     await expect(page.locator('main a[href="group.php?id=2"]')).toHaveCount(0);
@@ -91,7 +97,7 @@ test.describe('a tampered cookie is ignored everywhere', () => {
     ]);
 
     await page.goto('/groups.php');
-    await expect(page.locator('body')).not.toContainText('Continue where you left off');
+    await expect(page.locator('.group-card .badge')).toHaveCount(0);
 
     await page.goto('/index.php'); // falls back to a real group, with no error
     await expect(page.getByRole('link', { name: 'Open group', exact: true })).toHaveAttribute('href', /^group\.php\?id=\d+$/);

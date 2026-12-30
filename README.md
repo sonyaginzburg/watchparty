@@ -26,7 +26,8 @@ write the next date here.
 
 ## Groups
 
-Logging in opens **Your groups** (`groups.php`). A group can have at most 20 members (`MAX_GROUP_MEMBERS`
+Logging in opens **Your groups** (`groups.php`): a card per group with the posters at the top of its queue,
+then the forms to join or create one. The group you opened last (the `last_group` cookie) has a "Last visited" tag. The **Groups** menu lists your groups too. A group can have at most 20 members (`MAX_GROUP_MEMBERS`
 in `join_code.php`); after that, joining says "This group is full." All members are equal: anyone in the group can mark titles
 watched, remove them and make a new join code. The database columns `group_members.role` and
 `watch_groups.owner_id` are left over from when a group had an owner, and nothing reads them.

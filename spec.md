@@ -61,7 +61,7 @@ All members of a group are equal, including whoever created it. There is no site
 | `register.php` | public | Create account |
 | `login.php` / `logout.php` | public / member | Session login/logout |
 | `contact.php` | public | Contact Us form, sends email (PHPMailer) |
-| `groups.php` | member | List my groups; create or join a group |
+| `groups.php` | member | My groups as a grid of cards, each one link to its group: up to 3 fanned posters from the top of the queue (#1 in front; a box with the title if there is no poster; "Nothing queued yet" if empty), the group name and the members' usernames, and a "Last visited" tag on the group in a valid `last_group` cookie. No join codes on the cards. Below a divider, `#join-or-create`: "Join a group" (white card) and "Create a group" (navy card) side by side. In no group: a short welcome, then the forms |
 | `group.php?id=` | member of group | "All your groups" button; the group name with one line of members (usernames in joining order, "(you)" after your own; never emails or joined dates); a dark invite card with the join code, Copy and "Get a new code"; "Up next" with a "+ Add a title" button (opens `search.php?group=`); the queue as one card per title, ranked by votes: rank, poster (or a box with the title), type, year, genre, who added it, streaming services, the "Why watch it" note, thumbs-up / thumbs-down buttons with counts (inline SVG; your vote is highlighted), Clear, then Watched and Remove for every member. The first card has a gold border and "Tonight's pick". Below: the Watched list with final counts, and a "Leave group" link, confirmed at `?confirm_leave=1` |
 | `search.php` | member | "Find a title to add": shows which group you're adding to, TMDB search results (well-known titles by default, `?all=1` for everything), and a link to manual entry |
 | `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB. Not in the menu: reached from search results, the manual link, or by URL |
@@ -132,7 +132,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
   - **Popular movies:** `popular_movies.php` asks TMDB's `/discover/movie` for US theatrical releases (limited or wide) from the last 90 days, first released within the last year, rated G to PG-13, most popular first, and keeps the first 5 with a poster. The list is saved in `popular_movies.cache.json` and refreshed at most once a day, with a 2-second limit. After a failure it waits 30 minutes, and uses the saved list until it is 7 days old. After that, or without a token, the page shows Parasite, Everything Everywhere All at Once and Severance, written in `home_visitor.php`. A poster that doesn't load leaves a box with the title.
   - **Privacy:** for visitors the page never opens the database. Posters are hotlinked, so the visitor's browser loads them from `image.tmdb.org`.
   - **Cookie:** a tampered or non-member `last_group` cookie is ignored.
-- **jQuery menu:** a responsive dropdown/toggle navigation menu (see ADR-0011 for the plugin decision).
+- **jQuery menu:** a responsive dropdown/toggle navigation menu (see ADR-0011 for the plugin decision). Logged in, "Groups" drops down to my groups, a divider, "All groups" and "Join or create a group"; "Titles" to its two pages. A short script in `footer.php` makes the arrows and the phone "Main Menu" button work with the keyboard (Tab, Enter or Space, Escape). `menu.php` reads the groups from the database for logged-in users only.
 - Table styling on the group queue (zebra rows, hover, rank badge) satisfies the "experiment with formatting the table" requirement.
 
 ## 9. Rubric traceability
@@ -147,7 +147,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | 5 | Email from site | `contact.php` (PHPMailer) |
 | 6 | 3+ tables linked by FKs | Section 6 (10 tables, many FKs) |
 | 7 | Form saving to a table, varied controls, 2+ DB-fed controls | `add_title.php` saves to `group_titles` (and `titles`, `title_services`). Genre dropdown from `genres`, checkboxes from `streaming_services`, group dropdown from the user's `group_members`. Includes textbox, radio, textarea, hidden fields. Confirmation page shows saved data. |
-| 8 | Cookie | `last_group` set in `group.php`, used on `groups.php` / `index.php` |
+| 8 | Cookie | `last_group` set in `group.php`, used on `groups.php` ("Last visited" tag), `index.php`, `search.php` and `add_title.php` |
 | 9 | List of data from a table | `group.php` (ranked queue), with preloaded seed data |
 | 10 | Secure login | Login protects groups, queue, add and vote pages. Logins stored in `users` (hashed). |
 | 11 | jQuery slideshow | `index.php`, ResponsiveSlides: the three steps on the logged-out home page (`home_visitor.php`). Log out to see it |

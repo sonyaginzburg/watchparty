@@ -41,7 +41,7 @@ function voteCounts($ups, $downs, $myVote = null) {
     return $html . '</span>';
 }
 
-// The poster on group.php and the logged-in home page (needs tmdb.php).
+// The poster on group.php, groups.php and the logged-in home page (needs tmdb.php).
 // A dark box with the title in it, and the TMDB poster on top if there is one. A poster
 // that doesn't load removes itself (onerror), so the box is what you see. The title is
 // always printed beside it as well, so screen readers skip this one.

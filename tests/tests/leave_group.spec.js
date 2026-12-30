@@ -93,7 +93,7 @@ test('a member leaves: confirmation, notice, no access, votes and titles handled
   await page.click('button:has-text("Leave group")');
   await expect(page).toHaveURL(/groups\.php$/);
   await expect(page.locator('.flash.notice-success')).toHaveText(`You left ${name}.`);
-  await expect(page.locator('.data-table')).not.toContainText(name);
+  await expect(page.locator('.group-card, .menu-groups li', { hasText: name })).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.flash')).toHaveCount(0);
 
@@ -274,7 +274,7 @@ test('a last_group cookie for a group I just left is ignored everywhere', async 
   await expect(page).toHaveURL(/groups\.php$/);
   const cookie = (await context.cookies()).find((c) => c.name === 'last_group');
   expect(cookie.value).toBe(String(left.groupId)); // still there, just not trusted
-  await expect(page.locator('body')).not.toContainText('Continue where you left off');
+  await expect(page.locator('.group-card .badge')).toHaveCount(0);
 
   await page.goto('/index.php');
   await expect(page.locator('#top-picks-heading')).toHaveText(`Top picks in ${stays.name}`); // falls back to my other group

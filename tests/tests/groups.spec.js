@@ -13,8 +13,11 @@ test.describe('create a group', () => {
 
     await expect(page).toHaveURL(/groups\.php$/);
     await expect(page.locator('.flash.notice-success')).toContainText(`Group "${groupName}" created. Share join code`);
-    expect(await createdJoinCode(page)).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/);
-    await expect(page.locator('.data-table th')).toHaveText(['Group', 'Join code', 'Queue']);
+    const code = await createdJoinCode(page);
+    expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/);
+    const card = page.locator('.group-card', { hasText: groupName });
+    await expect(card).toHaveCount(1);
+    await expect(card).not.toContainText(code); // the code is on the group page, not on the card
   });
 
   test('a too-short name shows an error and keeps the typed text', async ({ page }) => {

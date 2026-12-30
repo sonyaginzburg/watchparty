@@ -2340,3 +2340,217 @@ main:has(.page .narrow) .flash-area {
 .leave-group a {
   color: var(--muted);
 }
+
+/* ---------- Your groups: cards with fanned posters, then the two forms (groups.php) ---------- */
+.groups-title {
+  font-size: clamp(2.2rem, 6vw, 3.75rem);
+}
+
+.group-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.25rem;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.group-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.group-card:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.group-card:hover h2,
+.group-card:focus-visible h2 {
+  text-decoration: underline;
+}
+
+.group-card:focus-visible {
+  border-radius: 14px;
+}
+
+.group-posters {
+  position: relative;
+  flex: none;
+  height: 12.5rem;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.group-posters p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  color: #C9CCE0;
+}
+
+/* The fan: #1 in front, #2 behind it on the left, #3 behind it on the right. */
+.fan-poster {
+  position: absolute;
+  z-index: 3;
+  top: 1.4rem;
+  left: 50%;
+  width: 6.5rem;
+  height: 9.75rem;
+  padding: .4rem;
+  background: #2A2E52;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--ink), 0 6px 14px rgba(0, 0, 0, .45);
+  font-size: .85rem;
+  transform: translateX(-50%);
+}
+
+.fan-poster:nth-child(2) {
+  z-index: 2;
+  transform: translateX(-112%) rotate(-9deg) scale(.92);
+}
+
+.fan-poster:nth-child(3) {
+  z-index: 1;
+  transform: translateX(12%) rotate(9deg) scale(.92);
+}
+
+/* With only two, move both to the right so the pair is in the middle. */
+.fan-2 .fan-poster:nth-child(1) {
+  transform: translateX(-22%);
+}
+
+.fan-2 .fan-poster:nth-child(2) {
+  transform: translateX(-84%) rotate(-9deg) scale(.92);
+}
+
+.group-card-text {
+  padding: 1rem 1.15rem 1.15rem;
+}
+
+.group-card-text h2 {
+  margin: 0 0 .35rem;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+/* Up to 20 members: stop after two lines (screen readers still read them all). */
+.group-card-text p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted);
+  font-size: .95rem;
+  overflow-wrap: anywhere;
+}
+
+.group-card-text .badge {
+  display: inline-block;
+  margin-top: .6rem;
+}
+
+/* Two different-looking cards: Join is white, Create is navy. */
+.group-forms {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 3rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.join-card,
+.create-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.5rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.create-card {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.group-forms h2 {
+  margin: 0;
+}
+
+/* The button sits at the bottom, so both buttons line up although the boxes differ. */
+.group-forms .form {
+  flex: 1;
+  grid-template-rows: auto auto 1fr;
+  margin-top: .5rem;
+}
+
+.group-forms .form .btn {
+  align-self: end;
+}
+
+/* Only looks like capitals: groups.php turns the code into real ones. */
+.join-card #join_code {
+  border-color: var(--muted);
+  font: 700 1.75rem/1.3 var(--font-display);
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+
+.join-card .btn-ink:hover {
+  border-color: var(--ink);       /* .btn-ink turns white, which needs an edge on a white card */
+}
+
+.create-card :focus-visible {
+  outline-color: var(--butter);
+}
+
+@media (min-width: 641px) {
+  .group-forms {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---------- Groups drop-down and keyboard use of the menu (menu.php, footer.php) ---------- */
+.site-nav ul.slimmenu li>ul.menu-groups a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-nav ul.slimmenu:not(.collapsed) li>ul.menu-groups {
+  width: 17rem;
+  max-height: min(26rem, 70vh);   /* with many groups, the list scrolls inside itself */
+  overflow-y: auto;
+}
+
+.site-nav ul.slimmenu li>ul>li.menu-break {
+  margin-top: .25rem;
+  padding-top: .25rem;
+  border-top: 2px solid var(--line);
+}
+
+.site-nav ul.slimmenu li .sub-toggle:focus-visible,
+.site-nav ul.slimmenu li>ul a:focus-visible {
+  outline-offset: -3px;           /* inside, so it isn't cut off and doesn't cover the link beside it */
+}
+
+.site-nav ul.slimmenu.collapsed li .sub-toggle {
+  height: 48px;
+}
+
+.site-nav .collapse-button:focus-visible {
+  outline-color: var(--butter);
+}

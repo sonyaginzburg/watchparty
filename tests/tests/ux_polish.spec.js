@@ -241,7 +241,7 @@ test.describe('empty states', () => {
 
     await page.goto('/groups.php');
     await expect(page.locator('.empty-state')).toHaveText(
-      "You're not in any groups yet. Create one below, or join with a code a friend shared.");
+      "You're not in any groups yet.");
 
     await page.goto('/add_title.php');
     await expect(page.locator('.empty-state')).toHaveText("You're not in any groups yet, so there is no list to add to.");

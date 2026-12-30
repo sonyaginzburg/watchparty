@@ -113,7 +113,7 @@ test('opening a group normally starts at the top, also right after an action els
   const { groupId, row } = await longGroup(page);
   await clickAndExpectSamePlace(page, row(11).getByRole('button', { name: /^Vote up/ }), 'up');
   await page.goto('/groups.php');
-  await page.locator(`a[href="group.php?id=${groupId}"]`).first().click();
+  await page.locator(`main a[href="group.php?id=${groupId}"]`).first().click();
   await expect(page.locator('.queue-list')).toBeVisible();
   expect((await place(page))[0]).toBe(0);
 
@@ -121,7 +121,7 @@ test('opening a group normally starts at the top, also right after an action els
   await page.locator('input[name="csrf"]').evaluateAll((inputs) => inputs.forEach((i) => { i.value = 'expired'; }));
   await row(11).getByRole('button', { name: /^Vote down/ }).click();
   await expect(page).toHaveURL(/groups\.php$/);
-  await page.locator(`a[href="group.php?id=${groupId}"]`).first().click();
+  await page.locator(`main a[href="group.php?id=${groupId}"]`).first().click();
   await expect(page.locator('.queue-list')).toBeVisible();
   expect((await place(page))[0]).toBe(0);
 });

@@ -27,11 +27,11 @@ async function createGroup(page, name) {
   await page.fill('#group_name', name);
   await page.click('input[value="Create group"]');
   // The redirect carries no id (the notice is a one-time flash), so read it
-  // from that group's "Open" link in the "Your groups" table. Names are unique
-  // per test (they include a timestamp); match the whole cell text exactly.
+  // from that group's card on "Your groups". Names are unique
+  // per test (they include a timestamp); match the whole heading exactly.
   const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
-  const row = page.locator('tbody tr').filter({ has: page.locator('td strong', { hasText: exact }) });
-  const href = await row.locator('a[href^="group.php?id="]').getAttribute('href');
+  const card = page.locator('.group-card').filter({ has: page.locator('h2', { hasText: exact }) });
+  const href = await card.getAttribute('href');
   return Number(href.match(/id=(\d+)/)[1]);
 }
 

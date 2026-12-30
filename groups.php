@@ -2,6 +2,8 @@
 require 'auth.php';
 require 'db.php';
 require 'join_code.php';
+require 'tmdb.php';        // for tmdbIsPosterPathValid() only - no TMDB call is made here
+require 'queue_rank.php';  // the same ranking and posters as group.php
 require_once 'flash.php';
 
 if (empty($_SESSION['csrf'])) {
@@ -168,24 +170,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // The groups I belong to.
 $stmt = $pdo->prepare(
-    'SELECT g.group_id, g.name, g.join_code
+    'SELECT g.group_id, g.name
        FROM watch_groups g
        JOIN group_members gm ON gm.group_id = g.group_id
       WHERE gm.user_id = ?
-      ORDER BY g.name'
+      ORDER BY g.name, g.group_id'
 );
 $stmt->execute([$currentUserId]);
 $myGroups = $stmt->fetchAll();
 
+// The top 3 queued titles of each group, for the posters on its card. One query for
+// all my groups, ranked like group.php; PHP keeps the first 3 of each.
+$topTitles = [];
+$stmt = $pdo->prepare(
+    "SELECT gt.group_id, t.name AS title_name, t.poster_path, " . QUEUE_SCORE_SQL . " AS score
+       FROM group_members gm
+       JOIN group_titles gt ON gt.group_id = gm.group_id AND gt.status = 'queued'
+       JOIN titles t ON t.title_id = gt.title_id
+       LEFT JOIN votes v ON v.group_title_id = gt.group_title_id
+      WHERE gm.user_id = ?
+      GROUP BY gt.group_title_id, gt.group_id, gt.added_at, t.name, t.poster_path
+      ORDER BY gt.group_id, " . QUEUE_ORDER_SQL
+);
+$stmt->execute([$currentUserId]);
+foreach ($stmt as $row) {
+    if (count($topTitles[$row['group_id']] ?? []) < 3) {
+        $topTitles[$row['group_id']][] = $row;
+    }
+}
+
+// Who is in each of my groups, earliest joined first. Usernames only, never emails.
+$memberNames = [];
+$stmt = $pdo->prepare(
+    'SELECT gm.group_id, u.user_id, u.username
+       FROM group_members mine
+       JOIN group_members gm ON gm.group_id = mine.group_id
+       JOIN users u ON u.user_id = gm.user_id
+      WHERE mine.user_id = ?
+      ORDER BY gm.group_id, gm.joined_at, gm.user_id'
+);
+$stmt->execute([$currentUserId]);
+foreach ($stmt as $row) {
+    $memberNames[$row['group_id']][] = $row['username'] . ((int) $row['user_id'] === $currentUserId ? ' (you)' : '');
+}
+
 // last_group is a convenience only - validate it as an integer and check it
 // against the groups I actually belong to (already loaded above) before
 // using it for anything. A tampered or stale cookie is simply ignored.
-$continueGroup = null;
+$lastVisitedId = null;
 $lastGroupId = filter_var($_COOKIE['last_group'] ?? null, FILTER_VALIDATE_INT);
 if ($lastGroupId !== false && $lastGroupId !== null) {
     foreach ($myGroups as $group) {
         if ((int) $group['group_id'] === $lastGroupId) {
-            $continueGroup = $group;
+            $lastVisitedId = $lastGroupId;   // its card gets the "Last visited" tag
             break;
         }
     }
@@ -198,13 +235,8 @@ if ($lastGroupId !== false && $lastGroupId !== null) {
 include 'header.php';
 ?>
 <section class="page">
-  <div class="wrap narrow">
-    <h1>Your groups</h1>
-    <p>Create a group for your friends, or join one with a code they share with you.</p>
-
-    <?php if ($continueGroup): ?>
-      <p><a href="group.php?id=<?php echo (int) $continueGroup['group_id']; ?>">Continue where you left off: <?php echo e($continueGroup['name']); ?></a></p>
-    <?php endif; ?>
+  <div class="wrap">
+    <h1 class="groups-title">Your groups</h1>
 
     <?php if ($errors): ?>
       <div class="error-box" role="alert">
@@ -218,53 +250,57 @@ include 'header.php';
     <?php endif; ?>
 
     <?php if (!$myGroups): ?>
-      <p class="empty-state">You're not in any groups yet. Create one below, or join with a code a friend shared.</p>
+      <h2>Welcome to WatchParty</h2>
+      <p class="empty-state">You're not in any groups yet.</p>
     <?php else: ?>
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Group</th>
-              <th>Join code</th>
-              <th>Queue</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php foreach ($myGroups as $group): ?>
-              <tr>
-                <td><strong><?php echo e($group['name']); ?></strong></td>
-                <td><?php echo e($group['join_code']); ?></td>
-                <td><a href="group.php?id=<?php echo (int) $group['group_id']; ?>">Open</a></td>
-              </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
+      <ul class="group-grid" role="list">
+        <?php foreach ($myGroups as $i => $group): ?>
+          <?php $top = $topTitles[$group['group_id']] ?? []; ?>
+          <li>
+            <a class="group-card" href="group.php?id=<?php echo (int) $group['group_id']; ?>">
+              <div class="group-posters fan-<?php echo count($top); ?>">
+                <?php if (!$top): ?><p>Nothing queued yet</p><?php endif; ?>
+                <?php foreach ($top as $title) { echo posterBox($title, 'fan-poster', $i >= 6); } ?>
+              </div>
+              <div class="group-card-text">
+                <h2><?php echo e($group['name']); ?></h2>
+                <p><span class="visually-hidden">Members: </span><?php echo e(implode(', ', $memberNames[$group['group_id']] ?? [])); ?></p>
+                <?php if ((int) $group['group_id'] === $lastVisitedId): ?><span class="badge badge-watched">Last visited</span><?php endif; ?>
+              </div>
+            </a>
+          </li>
+        <?php endforeach; ?>
+      </ul>
     <?php endif; ?>
 
-    <h2>Create a group</h2>
-    <form action="groups.php" method="post" class="form">
-      <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-      <input type="hidden" name="action" value="create">
+    <div class="group-forms" id="join-or-create">
+      <div class="join-card">
+        <h2>Join a group</h2>
+        <form action="groups.php" method="post" class="form">
+          <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+          <input type="hidden" name="action" value="join">
 
-      <label for="group_name">Group name</label>
-      <input type="text" id="group_name" name="group_name" minlength="3" maxlength="50" required
-             value="<?php echo e($old['group_name']); ?>">
+          <label for="join_code">Join code</label>
+          <input type="text" id="join_code" name="join_code" maxlength="12" required autocomplete="off"
+                 value="<?php echo e($old['join_code']); ?>">
 
-      <input class="btn" type="submit" value="Create group">
-    </form>
+          <input class="btn btn-ink" type="submit" value="Join group">
+        </form>
+      </div>
+      <div class="create-card">
+        <h2>Create a group</h2>
+        <form action="groups.php" method="post" class="form">
+          <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+          <input type="hidden" name="action" value="create">
 
-    <h2>Join a group</h2>
-    <form action="groups.php" method="post" class="form">
-      <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-      <input type="hidden" name="action" value="join">
+          <label for="group_name">Group name</label>
+          <input type="text" id="group_name" name="group_name" minlength="3" maxlength="50" required
+                 value="<?php echo e($old['group_name']); ?>">
 
-      <label for="join_code">Join code</label>
-      <input type="text" id="join_code" name="join_code" maxlength="12" required autocomplete="off" placeholder="K7QM4X"
-             value="<?php echo e($old['join_code']); ?>">
-
-      <input class="btn" type="submit" value="Join group">
-    </form>
+          <input class="btn btn-gold" type="submit" value="Create group">
+        </form>
+      </div>
+    </div>
   </div>
 </section>
 <?php include 'footer.php'; ?>
