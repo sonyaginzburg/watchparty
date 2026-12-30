@@ -1,6 +1,6 @@
 // The main menu (menu.php + the slimmenu jQuery plugin).
 // Logged out: Home, Log in.
-// Logged in:  Home, Groups, Titles (Find a title / All titles), Members, Log out (name).
+// Logged in:  Home, Groups, Titles (Find a title / All titles), Log out (name).
 // "Add a title" is not in the menu: titles are added from search (or the group page).
 const { test, expect } = require('@playwright/test');
 const { login, uniqueUsername } = require('../helpers/users');
@@ -12,7 +12,7 @@ const PHONE = { width: 375, height: 740 };
 const LOGGED_OUT = [['Home', 'index.php'], ['Log in', 'login.php']];
 const LOGGED_IN = [
   ['Home', 'index.php'], ['Groups', 'groups.php'], ['Titles', 'titles_all.php'],
-  ['Members', 'content.php'], ['Log out (jordan)', 'logout.php'],
+  ['Log out (jordan)', 'logout.php'],
 ];
 const TITLES_SUBMENU = [
   ['Find a title', 'search.php'], ['All titles', 'titles_all.php'],
@@ -40,7 +40,7 @@ test.describe('menu items', () => {
     }
   });
 
-  test('logged in: exactly Home, Groups, Titles, Members, Log out (name); Titles has the two links', async ({ page }) => {
+  test('logged in: exactly Home, Groups, Titles, Log out (name); Titles has the two links', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
     for (const p of ['/index.php', '/groups.php', '/group.php?id=1']) {
       await page.goto(p);
@@ -52,7 +52,7 @@ test.describe('menu items', () => {
       await expect(page.locator('#navigation > li > ul')).toHaveCount(1); // only Titles has a submenu
 
       await expect(page.locator('#navigation a[href="add_title.php"]')).toHaveCount(0);
-      for (const gone of ['Explore', 'Register', 'Members only', 'Log in', 'Contact', 'Add a title']) {
+      for (const gone of ['Explore', 'Register', 'Members', 'Log in', 'Contact', 'Add a title']) {
         await expect(page.locator('#navigation')).not.toContainText(gone);
       }
     }
@@ -72,25 +72,6 @@ test.describe('menu items', () => {
     await login(page, 'jordan', 'movienight');
     await expect(page.locator('#navigation a[href="register.php"]')).toHaveCount(0);
   });
-
-  test('the Members link goes to content.php when logged in', async ({ page }) => {
-    await login(page, 'jordan', 'movienight');
-    await page.goto('/index.php');
-    await page.locator('#navigation').getByRole('link', { name: 'Members', exact: true }).click();
-    await expect(page).toHaveURL(/content\.php$/);
-    await expect(page.locator('h1')).toHaveText('Hello, jordan!');
-  });
-
-  test('content.php sends a logged-out visitor straight to the login page', async ({ page }) => {
-    // The redirect response itself must not carry any of the members content.
-    const response = await page.request.get('/content.php', { maxRedirects: 0 });
-    expect(response.status()).toBe(302);
-    expect(response.headers().location).toBe('login.php');
-    expect(await response.text()).toBe('');
-
-    await page.goto('/content.php');
-    await expect(page).toHaveURL(/login\.php$/);
-  });
 });
 
 test.describe('the current page is marked', () => {
@@ -108,7 +89,7 @@ test.describe('the current page is marked', () => {
     await login(page, 'jordan', 'movienight');
     for (const [path, expected] of [
       ['/index.php', ['Home']], ['/groups.php', ['Groups']], ['/group.php?id=1', ['Groups']],
-      ['/titles_all.php', ['Titles']], ['/search.php', ['Titles']], ['/content.php', ['Members']],
+      ['/titles_all.php', ['Titles']], ['/search.php', ['Titles']],
     ]) {
       await page.goto(path);
       expect(await marked(page), path).toEqual(expected);
@@ -179,7 +160,7 @@ test.describe('slimmenu: phone width', () => {
     await expect(page).toHaveURL(/login\.php$/);
   });
 
-  test('logged in: Main Menu opens the five items; the Titles arrow opens its submenu', async ({ page }) => {
+  test('logged in: Main Menu opens the four items; the Titles arrow opens its submenu', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await login(page, 'jordan', 'movienight');
     await page.goto('/index.php');

@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { uniqueUsername, login } = require('../helpers/users');
 const { queryTestDb } = require('../helpers/db');
@@ -59,7 +61,7 @@ test.describe('register', () => {
     await expect(page.locator('.flash.notice-success')).toHaveText('Account created. You can log in now.');
 
     await login(page, username, password);
-    await expect(page.locator('body')).toContainText('You are logged in');
+    await expect(page).toHaveURL(/groups\.php$/);
     await expect(page.locator('.site-nav')).toContainText(`Log out (${username})`);
   });
 });
@@ -70,10 +72,26 @@ test.describe('login', () => {
     await expect(page.locator('.error')).toContainText('do not match');
   });
 
-  test('right password logs in and the menu shows Log out', async ({ page }) => {
+  test('right password goes to Your groups and the menu shows Log out', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
-    await expect(page.locator('body')).toContainText('Welcome back, jordan');
+    await expect(page).toHaveURL(/groups\.php$/);
+    await expect(page.locator('h1')).toHaveText('Your groups');
     await expect(page.locator('.site-nav')).toContainText('Log out (jordan)');
+  });
+
+  test('already logged in: login.php links to the groups page, and register.php goes there', async ({ page }) => {
+    await login(page, 'jordan', 'movienight');
+    await page.goto('/login.php');
+    await expect(page.getByRole('link', { name: 'Go to your groups', exact: true })).toHaveAttribute('href', 'groups.php');
+    await page.goto('/register.php');
+    await expect(page).toHaveURL(/groups\.php$/);
+  });
+
+  test('the old members-only page is gone, and nothing links to it', async () => {
+    const root = path.resolve(__dirname, '..', '..');
+    expect(fs.existsSync(path.join(root, 'content.php'))).toBe(false);
+    const pages = fs.readdirSync(root).filter((f) => f.endsWith('.php') && !f.startsWith('config'));
+    expect(pages.filter((f) => fs.readFileSync(path.join(root, f), 'utf8').includes('content.php'))).toEqual([]);
   });
 });
 
@@ -119,10 +137,19 @@ test.describe('logout', () => {
 });
 
 test.describe('members-only redirect', () => {
-  for (const url of ['/groups.php', '/add_title.php', '/titles_all.php']) {
+  for (const url of ['/groups.php', '/group.php?id=1', '/search.php', '/add_title.php', '/add_title_confirm.php?id=1', '/titles_all.php']) {
     test(`${url} redirects to login when logged out`, async ({ page }) => {
+      // The redirect itself must not carry any of the page.
+      const response = await page.request.get(url, { maxRedirects: 0 });
+      expect([response.status(), response.headers().location, await response.text()]).toEqual([302, 'login.php', '']);
       await page.goto(url);
       await expect(page).toHaveURL(/login\.php$/);
+    });
+  }
+  for (const url of ['/groups.php', '/add_title.php', '/vote.php', '/owner_action.php', '/leave_group.php']) {
+    test(`a form sent to ${url} when logged out goes to login`, async ({ page }) => {
+      const response = await page.request.post(url, { form: { action: 'up', group_id: '1', group_title_id: '1' }, maxRedirects: 0 });
+      expect([response.status(), response.headers().location, await response.text()]).toEqual([302, 'login.php', '']);
     });
   }
 });

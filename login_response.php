@@ -78,28 +78,25 @@ if ($isValid) {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
-} else {
-    // Forget any earlier login in this browser, not just the LoggedIn flag.
-    unset($_SESSION['LoggedIn'], $_SESSION['user_id'], $_SESSION['username']);
+
+    header('Location: groups.php');
+    exit;
 }
+
+// Failed: forget any earlier login in this browser, not just the LoggedIn flag.
+unset($_SESSION['LoggedIn'], $_SESSION['user_id'], $_SESSION['username']);
 
 include 'header.php';
 ?>
 <section class="page">
   <div class="wrap narrow">
-    <?php if ($isValid): ?>
-      <h1>You are logged in</h1>
-      <p>Welcome back, <?php echo htmlspecialchars($username, ENT_QUOTES, 'UTF-8'); ?>.</p>
-      <p><a class="btn" href="content.php">Go to the members-only page</a></p>
+    <h1>Login failed</h1>
+    <?php if ($tooMany): ?>
+      <p class="error">Too many failed logins. Please wait a few minutes and try again.</p>
     <?php else: ?>
-      <h1>Login failed</h1>
-      <?php if ($tooMany): ?>
-        <p class="error">Too many failed logins. Please wait a few minutes and try again.</p>
-      <?php else: ?>
-        <p class="error">That username and password do not match. Check both and try again.</p>
-      <?php endif; ?>
-      <p><a class="btn" href="login.php">Back to log in</a></p>
+      <p class="error">That username and password do not match. Check both and try again.</p>
     <?php endif; ?>
+    <p><a class="btn" href="login.php">Back to log in</a></p>
   </div>
 </section>
 <?php include 'footer.php'; ?>

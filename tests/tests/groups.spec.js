@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const { login, createdJoinCode } = require('../helpers/users');
+const { uniqueUsername, login, createGroup, createdJoinCode } = require('../helpers/users');
+const { queryTestDb, execTestDb, holdTestDb } = require('../helpers/db');
 
 test.describe('create a group', () => {
   test('a valid name creates the group and shows a join code', async ({ page }) => {
@@ -96,5 +97,83 @@ test.describe('login required', () => {
   test('groups.php redirects to login when logged out', async ({ page }) => {
     await page.goto('/groups.php');
     await expect(page).toHaveURL(/login\.php$/);
+  });
+});
+
+test.describe('at most 20 members', () => {
+  // Invented people with sam's password.
+  function makeUsers(howMany) {
+    const names = Array.from({ length: howMany }, (_, i) => uniqueUsername(`f${i}x`));
+    execTestDb(names.map((n) => `INSERT INTO users (username, email, password_hash)
+      SELECT '${n}', '${n}@example.com', password_hash FROM users WHERE username = 'sam';`).join('\n'));
+    return names;
+  }
+  // A new group of sam's with this many members in all.
+  async function groupOf(page, members) {
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `Full ${Date.now()}`);
+    const code = await createdJoinCode(page);
+    const names = makeUsers(members - 1);
+    execTestDb(`INSERT INTO group_members (group_id, user_id) SELECT ${groupId}, user_id FROM users
+                WHERE username IN (${names.map((n) => `'${n}'`).join(',')});`);
+    return { groupId, code, names };
+  }
+  const size = (groupId) => Number(queryTestDb(`SELECT COUNT(*) AS n FROM group_members WHERE group_id = ${groupId}`)[0].n);
+  async function tryToJoin(page, username, code) {
+    await login(page, username, 'popcorn42');
+    await page.goto('/groups.php');
+    await page.fill('#join_code', code);
+    await page.click('input[value="Join group"]');
+  }
+
+  test('the 20th person gets in, the 21st sees "This group is full", and it is not a wrong code', async ({ page }) => {
+    const { groupId, code } = await groupOf(page, 19);
+    const [twentieth, late] = makeUsers(2);
+    await tryToJoin(page, twentieth, code);
+    await expect(page.locator('.flash.notice-success')).toContainText('You joined');
+    expect(size(groupId)).toBe(20);
+
+    await tryToJoin(page, late, code);
+    await expect(page.locator('.error-box li')).toHaveText('This group is full. A group can have at most 20 members.');
+    expect(size(groupId)).toBe(20);
+    expect(queryTestDb(`SELECT a.user_id FROM join_attempts a JOIN users u ON u.user_id = a.user_id WHERE u.username = '${late}'`)).toEqual([]);
+
+    // Someone leaves: there is room again.
+    execTestDb(`DELETE m FROM group_members m JOIN users u ON u.user_id = m.user_id WHERE m.group_id = ${groupId} AND u.username = '${twentieth}';`);
+    await tryToJoin(page, late, code);
+    await expect(page.locator('.flash.notice-success')).toContainText('You joined');
+  });
+
+  test('members of a full group are never blocked, even in one that is already over 20', async ({ page }) => {
+    const { groupId, code, names } = await groupOf(page, 22);
+    execTestDb(`INSERT INTO group_titles (group_id, title_id, added_by) VALUES (${groupId}, 1, 3);`);
+    await tryToJoin(page, names[20], code);
+    await expect(page.locator('.error-box li')).toHaveText("You're already a member of that group.");
+    await page.goto(`/group.php?id=${groupId}`);
+    await expect(page.locator('.member-count')).toHaveText('22 members');
+    await page.getByRole('button', { name: /^Vote up/ }).click();
+    await expect(page.locator('.vote-btn.vote-up')).toHaveClass(/is-active/);
+    expect(size(groupId)).toBe(22);
+  });
+
+  test('two people joining at the same moment: only one gets the last place', async ({ page, browser }) => {
+    const { groupId, code } = await groupOf(page, 19);
+    // Two servers, because one PHP test server answers one request at a time.
+    const people = await Promise.all(makeUsers(2).map(async (username, i) => {
+      const context = await browser.newContext({ baseURL: ['http://127.0.0.1:8081', 'http://127.0.0.1:8083'][i] });
+      const p = await context.newPage();
+      await login(p, username, 'popcorn42');
+      await p.goto('/groups.php');
+      return { p, csrf: await p.locator('input[name="csrf"]').first().inputValue() };
+    }));
+    // The group's row is locked until both requests are waiting for it.
+    const finished = await holdTestDb(`SELECT group_id FROM watch_groups WHERE group_id = ${groupId} FOR UPDATE`);
+    const answers = await Promise.all(people.map(async ({ p, csrf }) =>
+      (await p.request.post('/groups.php', { form: { csrf, action: 'join', join_code: code } })).text()));
+    await finished();
+    expect(answers.filter((html) => html.includes('You joined'))).toHaveLength(1);
+    expect(answers.filter((html) => html.includes('This group is full.'))).toHaveLength(1);
+    expect(size(groupId)).toBe(20);
+    for (const { p } of people) { await p.context().close(); }
   });
 });

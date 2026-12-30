@@ -1,8 +1,9 @@
 const { test, expect } = require('@playwright/test');
-const { login } = require('../helpers/users');
+const { login, voteCounts } = require('../helpers/users');
+const { queryTestDb } = require('../helpers/db');
 
-// Combined locator: the score span is .score (nonzero) or .score-zero (exactly 0).
-const SCORE_SELECTOR = '.score, .score-zero';
+// The first queue row's counts, as "ups/downs". Waits, because voting reloads the page.
+const expectCounts = (page, counts) => expect.poll(() => voteCounts(page.locator('#queue-scroll tbody tr').first())).toBe(counts);
 
 test.describe('queue ranking (group 1, read-only)', () => {
   test('a member sees the correct order, including the added_at tie-break', async ({ page }) => {
@@ -31,6 +32,22 @@ test.describe('queue ranking (group 1, read-only)', () => {
     await expect(down('Severance')).toHaveAttribute('aria-pressed', 'true');
     await expect(up('Severance')).toHaveAttribute('aria-pressed', 'false');
     await expect(up('Severance')).not.toHaveClass(/is-active/);
+  });
+
+  test('the counts beside the thumbs match the votes, and there is no score column', async ({ page }) => {
+    await login(page, 'maya', 'watchparty123');
+    await page.goto('/group.php?id=1');
+    const rows = page.locator('#queue-scroll tbody tr');
+    const saved = queryTestDb(`SELECT t.name, SUM(v.value = 1) AS ups, SUM(v.value = -1) AS downs FROM group_titles gt
+      JOIN titles t ON t.title_id = gt.title_id JOIN votes v ON v.group_title_id = gt.group_title_id
+      WHERE gt.group_id = 1 AND gt.status = 'queued' GROUP BY gt.group_title_id`);
+    expect(saved).toHaveLength(3);
+    for (const { name, ups, downs } of saved) {
+      const row = rows.filter({ hasText: name });
+      expect(await voteCounts(row)).toBe(`${ups}/${downs}`);
+      await expect(row).toContainText(`${ups} up, ${downs} down`); // for screen readers
+    }
+    await expect(page.locator('#queue-scroll th')).toHaveText(['Rank', 'Title', 'Genre', 'Streaming on', 'Why watch it', 'Added by', 'Votes', 'Owner actions']);
   });
 
   test('every queued title has thumbs up / down buttons with accessible names and tooltips', async ({ page }) => {
@@ -82,12 +99,12 @@ test.describe('queue ranking (group 1, read-only)', () => {
 });
 
 test.describe('queue ranking (group 2, read-only)', () => {
-  test('a title with no votes still appears, with score 0', async ({ page }) => {
+  test('a title with no votes still appears, with 0 and 0', async ({ page }) => {
     await login(page, 'jordan', 'movienight');
     await page.goto('/group.php?id=2');
 
     await expect(page.locator('.data-table tbody tr')).toHaveCount(1);
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
+    await expectCounts(page, '0/0');
   });
 });
 
@@ -115,7 +132,7 @@ test.describe('access control', () => {
 });
 
 test.describe('voting', () => {
-  test('up, down, and clear each update the score, and a repeat vote never doubles it', async ({ page }) => {
+  test('up, down, and clear each update the counts, and a repeat vote never doubles it', async ({ page }) => {
     // Uses group 2's lone, zero-vote item and ends on "clear", so this test
     // restores the exact state it found - no dependency on run order.
     await login(page, 'sam', 'popcorn42');
@@ -127,47 +144,47 @@ test.describe('voting', () => {
 
     await up.click();
     await expect(page).toHaveURL(/group\.php\?id=2/);
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
+    await expectCounts(page, '1/0');
     await expect(up).toHaveClass(/is-active/);
     await expect(up).toHaveAttribute('aria-pressed', 'true');
 
     // Clicking "up" again must update the one vote row, not add a second.
     await up.click();
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
+    await expectCounts(page, '1/0');
 
     await down.click();
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('-1');
+    await expectCounts(page, '0/1');
     await expect(down).toHaveClass(/is-active/);
     await expect(down).toHaveAttribute('aria-pressed', 'true');
     await expect(up).toHaveAttribute('aria-pressed', 'false');
 
     await clear.click();
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
+    await expectCounts(page, '0/0');
     await expect(up).not.toHaveClass(/is-active/);
     await expect(down).not.toHaveClass(/is-active/);
     await expect(up).toHaveAttribute('aria-pressed', 'false');
     await expect(down).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('thumbs up / down from another member adds to the score (+1, then -1 from a second member)', async ({ page }) => {
-    // Group 2, Severance (seeded with no votes): jordan up -> 1, sam down -> 0,
+  test('thumbs up / down from another member is counted beside its own thumb', async ({ page }) => {
+    // Group 2, Severance (seeded with no votes): jordan up, sam down,
     // then both clear, so the seed state is restored.
     await login(page, 'jordan', 'movienight');
     await page.goto('/group.php?id=2');
     await page.getByRole('button', { name: 'Vote up for Severance', exact: true }).click();
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
+    await expectCounts(page, '1/0');
 
     await login(page, 'sam', 'popcorn42');
     await page.goto('/group.php?id=2');
     await page.getByRole('button', { name: 'Vote down for Severance', exact: true }).click();
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0'); // +1 and -1
+    await expectCounts(page, '1/1'); // +1 and -1
     await page.getByRole('button', { name: 'Clear my vote for Severance', exact: true }).click();
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('1');
+    await expectCounts(page, '1/0');
 
     await login(page, 'jordan', 'movienight');
     await page.goto('/group.php?id=2');
     await page.getByRole('button', { name: 'Clear my vote for Severance', exact: true }).click();
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
+    await expectCounts(page, '0/0');
   });
 });
 
@@ -183,7 +200,7 @@ test.describe('vote.php rejects invalid requests', () => {
     expect(response.status()).toBe(403);
 
     await page.goto('/group.php?id=2');
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
+    await expectCounts(page, '0/0');
   });
 
   test("voting on a group_title I'm not a member of returns 403 and changes nothing", async ({ page }) => {
@@ -199,7 +216,7 @@ test.describe('vote.php rejects invalid requests', () => {
 
     await login(page, 'jordan', 'movienight'); // an actual group-2 member, to check it's untouched
     await page.goto('/group.php?id=2');
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
+    await expectCounts(page, '0/0');
   });
 
   test('a missing CSRF token is rejected and changes nothing', async ({ page }) => {
@@ -214,7 +231,7 @@ test.describe('vote.php rejects invalid requests', () => {
     expect(body).toContain('session expired');
 
     await page.goto('/group.php?id=2');
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
+    await expectCounts(page, '0/0');
   });
 
   test('a wrong CSRF token is rejected and changes nothing', async ({ page }) => {
@@ -229,6 +246,6 @@ test.describe('vote.php rejects invalid requests', () => {
     expect(body).toContain('session expired');
 
     await page.goto('/group.php?id=2');
-    await expect(page.locator(SCORE_SELECTOR).first()).toHaveText('0');
+    await expectCounts(page, '0/0');
   });
 });

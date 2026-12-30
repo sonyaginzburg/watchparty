@@ -268,12 +268,16 @@ if ($isPost && $tmdbNotice !== null) {
             }
 
             // 2. Is it already on this group's list?
-            $check = $pdo->prepare('SELECT 1 FROM group_titles WHERE group_id = ? AND title_id = ?');
+            $check = $pdo->prepare('SELECT status FROM group_titles WHERE group_id = ? AND title_id = ?');
             $check->execute([(int) $old['group_id'], $titleId]);
 
-            if ($check->fetchColumn()) {
+            $status = $check->fetchColumn();
+
+            if ($status !== false) {
                 $pdo->rollBack();
-                $errors[] = 'That title is already on this group\'s list.';
+                $errors[] = ($status === 'watched')
+                    ? 'This group has already watched that title. It\'s under Watched on the group page.'
+                    : 'That title is already on this group\'s list.';
             } else {
                 // 3. Add it to the group's list.
                 $reason = ($old['reason'] === '') ? null : $old['reason'];

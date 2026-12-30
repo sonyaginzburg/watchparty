@@ -30,7 +30,7 @@ function addFailures(username, ip, howMany) {
 const attempts = (where = '1') => Number(queryTestDb(`SELECT COUNT(*) AS n FROM login_attempts WHERE ${where}`)[0].n);
 
 async function expectLoggedIn(page, username) {
-  await expect(page.locator('h1')).toHaveText('You are logged in');
+  await expect(page).toHaveURL(/groups\.php$/);
   await expect(page.locator('.site-nav')).toContainText(`Log out (${username})`);
 }
 

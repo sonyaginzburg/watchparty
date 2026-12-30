@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const { login, createGroup, createdJoinCode } = require('../helpers/users');
-const { queryTestDb } = require('../helpers/db');
+const { login, createGroup, createdJoinCode, voteCounts } = require('../helpers/users');
+const { queryTestDb, holdTestDb } = require('../helpers/db');
 
 // Creates a brand-new group (sam = owner) and has jordan join it by code, so
 // every test gets its own isolated owner+member pair instead of touching the
@@ -51,7 +51,7 @@ function watchedTable(page) {
   return page.locator('h2:has-text("Watched") ~ .table-scroll');
 }
 
-test('owner marks a title watched: leaves the queue, appears in Watched with a date and score, remaining ranking is right', async ({ page }) => {
+test('owner marks a title watched: leaves the queue, appears in Watched with a date and its votes, remaining ranking is right', async ({ page }) => {
   const { groupId } = await setupGroup(page, `Mark Watched ${Date.now()}`);
   const nameA = `MW Title A ${Date.now()}`;
   const nameB = `MW Title B ${Date.now()}`;
@@ -84,7 +84,9 @@ test('owner marks a title watched: leaves the queue, appears in Watched with a d
   expect(titles).toEqual([nameC, nameA]); // B gone, A moved up, C still first
 
   const watchedRow = watchedTable(page).locator('tbody tr').filter({ hasText: nameB });
-  await expect(watchedRow.locator('.score, .score-zero')).toHaveText('1'); // B's frozen score
+  expect(await voteCounts(watchedRow)).toBe('1/0'); // B's final votes
+  await expect(watchedRow.locator('.vote-count.vote-up')).toHaveClass(/is-active/); // sam's own
+  await expect(watchedRow.locator('button')).toHaveCount(0);
   await expect(watchedRow).toContainText(/\d{1,2}:\d{2}\s?(AM|PM)/); // a watched date/time was recorded
 });
 
@@ -175,7 +177,7 @@ test.describe('non-owners are rejected for every action', () => {
   });
 });
 
-test('a vote on a watched entry is rejected (403) and the score does not change', async ({ page }) => {
+test('a vote on a watched entry is rejected and the votes do not change', async ({ page }) => {
   const { groupId } = await setupGroup(page, `Vote Watched ${Date.now()}`);
   const titleName = `Vote Watched Title ${Date.now()}`;
 
@@ -183,7 +185,7 @@ test('a vote on a watched entry is rejected (403) and the score does not change'
   const titleId = await addTitle(page, groupId, titleName);
 
   await page.goto(`/group.php?id=${groupId}`);
-  await voteUp(page, titleName); // score becomes 1
+  await voteUp(page, titleName); // 1 up
   await rowFor(page, titleId).locator('button:has-text("Mark watched")').click(); // frozen at 1
 
   const csrf = await getCsrf(page);
@@ -194,7 +196,80 @@ test('a vote on a watched entry is rejected (403) and the score does not change'
 
   await page.goto(`/group.php?id=${groupId}`);
   const watchedRow = watchedTable(page).locator('tbody tr').filter({ hasText: titleName });
-  await expect(watchedRow.locator('.score, .score-zero')).toHaveText('1');
+  expect(await voteCounts(watchedRow)).toBe('1/0');
+});
+
+const GONE = "That title was removed or marked watched, so your vote wasn't counted.";
+
+for (const [what, action] of [['removed', 'remove'], ['marked watched', 'watch']]) {
+  test(`voting on a title that was just ${what}: back to the group page with a message`, async ({ page, browser }) => {
+    const { groupId } = await setupGroup(page, `Gone ${action} ${Date.now()}`); // page is jordan now
+    const owner = await (await browser.newContext()).newPage();
+    await login(owner, 'sam', 'popcorn42');
+    const titleName = `Gone Title ${action} ${Date.now()}`;
+    const titleId = await addTitle(owner, groupId, titleName);
+
+    await page.goto(`/group.php?id=${groupId}`); // jordan still sees the title
+    const csrf = await getCsrf(owner);
+    await owner.request.post('/owner_action.php', { form: { csrf, action, group_title_id: String(titleId) } });
+    await voteUp(page, titleName);
+
+    await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
+    await expect(page.locator('.flash.notice-warn')).toHaveText(GONE);
+    await expect(page.locator('h1')).toBeVisible(); // the normal page, not plain text
+    expect(queryTestDb(`SELECT vote_id FROM votes WHERE group_title_id = ${titleId}`)).toEqual([]);
+    await owner.context().close();
+  });
+}
+
+for (const [what, sql] of [['removed', 'DELETE FROM group_titles WHERE'], ['marked watched', "UPDATE group_titles SET status = 'watched', watched_at = NOW() WHERE"]]) {
+  test(`a vote sent at the very moment the title is ${what}: the same message, no error, no vote`, async ({ page }) => {
+    const { groupId } = await setupGroup(page, `Moment ${Date.now()}`);
+    const titleName = `Moment Title ${Date.now()}`;
+    const titleId = await addTitle(page, groupId, titleName);
+    await page.goto(`/group.php?id=${groupId}`);
+    const finished = await holdTestDb(`${sql} group_title_id = ${titleId}`); // not committed yet
+    await voteUp(page, titleName);
+    await expect(page.locator('.flash.notice-warn')).toHaveText(GONE);
+    await expect(page).toHaveURL(/group\.php/);
+    await finished();
+    expect(queryTestDb(`SELECT vote_id FROM votes WHERE group_title_id = ${titleId}`)).toEqual([]);
+  });
+}
+
+test('the message never opens another group: naming a group I am not in is still a 403', async ({ page }) => {
+  await login(page, 'maya', 'watchparty123');
+  const csrf = await getCsrf(page);
+  const vote = (form) => page.request.post('/vote.php', { form: { csrf, action: 'up', ...form }, maxRedirects: 0 });
+  expect((await vote({ group_title_id: '4', group_id: '2' })).status()).toBe(403); // both group 2's
+  expect((await vote({ group_title_id: '4', group_id: 'x' })).status()).toBe(403);
+  // From my own group: someone else's title and a made-up one look the same, and nothing is saved.
+  for (const id of ['4', '99999999']) {
+    const response = await vote({ group_title_id: id, group_id: '1' });
+    expect([response.status(), response.headers().location]).toEqual([302, 'group.php?id=1']);
+  }
+  expect(queryTestDb('SELECT vote_id FROM votes WHERE group_title_id = 4')).toEqual([]);
+});
+
+test('adding a title that is already under Watched says so', async ({ page }) => {
+  await login(page, 'sam', 'popcorn42');
+  const groupId = await createGroup(page, `Again ${Date.now()}`);
+  const titleName = `Again Title ${Date.now()}`;
+  const titleId = await addTitle(page, groupId, titleName);
+  const addAgain = async () => {
+    await page.goto(`/add_title.php?group=${groupId}`);
+    await page.fill('#name', titleName);
+    await page.selectOption('#genre_id', { index: 1 });
+    await page.click('input[value="Add to the list"]');
+  };
+  await addAgain();
+  await expect(page.locator('.error-box li')).toHaveText("That title is already on this group's list.");
+
+  await page.goto(`/group.php?id=${groupId}`);
+  await rowFor(page, titleId).locator('button:has-text("Mark watched")').click();
+  await addAgain();
+  await expect(page.locator('.error-box li')).toHaveText("This group has already watched that title. It's under Watched on the group page.");
+  expect(queryTestDb(`SELECT group_title_id FROM group_titles WHERE group_id = ${groupId}`)).toHaveLength(1);
 });
 
 test('removing an already-watched entry returns 403 and it stays in Watched', async ({ page }) => {

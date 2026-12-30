@@ -162,10 +162,11 @@ test.describe('the backup', () => {
 });
 
 test.describe('the page with 5 movies', () => {
-  test('cards, made-up scores and the ticket; HTML in a title is shown as text', async ({ page }) => {
+  test('cards, made-up votes and the ticket; HTML in a title is shown as text', async ({ page }) => {
     await page.goto('/index.php');
     await expect(page.locator('.demo-title')).toHaveText(POPULAR);
-    await expect(page.locator('.demo-score')).toHaveText(['+2', '+2', '+1', '+1', '0']);
+    await expect(page.locator('.demo-votes .vote-up')).toHaveText(['3', '2', '2', '1', '1']);
+    await expect(page.locator('.demo-votes .vote-down')).toHaveText(['1', '0', '1', '0', '1']);
     await expect(page.locator('.demo-rank')).toHaveText(["Tonight's pick", '#2', '#3', '#4', '#5']);
     await expect(page.locator('.demo-meta')).toHaveText(['Movie · Sci-Fi', 'Movie · Animation', 'Movie · Comedy', 'Movie', 'Movie · Action']);
     await expect(page.locator('.demo-poster img').first()).toHaveAttribute('src', 'https://image.tmdb.org/t/p/w342/marmalade.jpg');
@@ -185,7 +186,7 @@ test.describe('the page with 5 movies', () => {
     await expect(page.locator('.ticket-poster')).toHaveText(POPULAR[2]);
     await expect(page.locator('.ticket-poster img')).toHaveAttribute('src', 'https://image.tmdb.org/t/p/w342/otters.jpg');
     await expect(page.locator('.ticket-meta')).toHaveText('Movie · Comedy');
-    await expect(page.locator('.ticket-score')).toHaveText('+2');
+    await expect(page.locator('#ticket .vote-number')).toHaveText(['3', '1']);
     await expect(page.locator('#sneaky')).toHaveCount(0);
     await page.waitForLoadState('networkidle');
     expect(sent).toEqual([]);
@@ -204,8 +205,8 @@ test.describe('the page with 5 movies', () => {
         }
         for (const card of document.querySelectorAll('.demo-card')) {
           const c = card.getBoundingClientRect();
-          const [score, votes] = ['.demo-score', '.demo-votes'].map((s) => card.querySelector(s).getBoundingClientRect());
-          if (votes.right > c.right - 8 || votes.bottom > c.bottom - 8 || score.right > votes.left) { bad.push('votes do not fit'); }
+          const votes = [...card.querySelectorAll('.vote-btn')].map((b) => b.getBoundingClientRect());
+          if (votes.some((v) => v.right > c.right - 8 || v.bottom > c.bottom - 8)) { bad.push('votes do not fit'); }
           for (const b of card.querySelectorAll('button')) { if (b.offsetWidth < 44 || b.offsetHeight < 44) { bad.push('small button'); } }
         }
         return bad;

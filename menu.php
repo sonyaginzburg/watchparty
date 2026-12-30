@@ -18,7 +18,6 @@ function navCurrent($file, $also = []) {
           <li><a href="titles_all.php"<?php echo navCurrent('titles_all.php'); ?>>All titles</a></li>
         </ul>
       </li>
-      <li><a href="content.php"<?php echo navCurrent('content.php'); ?>>Members</a></li>
       <li><a href="logout.php">Log out (<?php echo htmlspecialchars($_SESSION['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>)</a></li>
     <?php else: ?>
       <li><a href="login.php"<?php echo navCurrent('login.php'); ?>>Log in</a></li>

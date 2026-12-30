@@ -6,9 +6,9 @@
 
     <?php if (!empty($_SESSION['LoggedIn'])): ?>
       <p>You are already logged in as <strong><?php echo htmlspecialchars($_SESSION['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>.
-         <a href="content.php">Members-only page</a> or <a href="logout.php">log out</a>.</p>
+         <a href="groups.php">Go to your groups</a> or <a href="logout.php">log out</a>.</p>
     <?php else: ?>
-      <p>Log in to see the members-only pages.</p>
+      <p>Log in to see your groups.</p>
 
       <form action="login_response.php" method="post" class="form">
         <label for="username">Username</label>

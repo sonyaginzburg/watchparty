@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { test, expect } = require('@playwright/test');
-const { login } = require('../helpers/users');
+const { login, voteCounts } = require('../helpers/users');
 const { file: cacheFile } = require('../helpers/movie_cache');
 
 test.use({ baseURL: 'http://127.0.0.1:8083' });
@@ -15,7 +15,8 @@ const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 const PHP_EXE = 'C:\\xampp\\php\\php.exe';
 
 const order = (page) => page.locator('.demo-title').allTextContents();
-const scores = (page) => page.locator('.demo-score').allTextContents();
+// The numbers in every card's buttons, as "ups/downs".
+const scores = async (page) => Promise.all((await page.locator('.demo-votes').all()).map(voteCounts));
 const up = (page, title) => page.getByRole('button', { name: `Vote up for ${title}`, exact: true });
 const down = (page, title) => page.getByRole('button', { name: `Vote down for ${title}`, exact: true });
 
@@ -36,7 +37,7 @@ async function expectTicketMatchesTop(page, title, meta, score, poster) {
   await expect(top.locator('.demo-title')).toHaveText(title);
   await expect(page.locator('.ticket-title')).toHaveText(title);
   await expect(page.locator('.ticket-meta')).toHaveText(meta);
-  await expect(page.locator('.ticket-score')).toHaveText(score);
+  expect(await voteCounts(page.locator('#ticket'))).toBe(score);
   await expect(page.locator('.ticket-poster')).toHaveText(title); // the box under the poster
   await expect(page.locator('.ticket-poster img')).toHaveAttribute('src', posterUrl(poster));
 }
@@ -48,9 +49,10 @@ test.describe('content', () => {
     await expect(page.locator('.v-kicker')).toHaveText('For friends, roommates and family');
     await expect(page.locator('.v-lede')).toHaveText(
       "Everyone adds what they want to see and votes. When it's movie night, the winner is already at the top.");
-    for (const name of ['Start a watch party', 'I have a join code', 'Create your account']) {
-      await expect(page.locator('main').getByRole('link', { name, exact: true })).toHaveAttribute('href', 'register.php');
-    }
+    const links = page.locator('main a:not(#steps-dots a)');
+    expect(await links.evaluateAll((els) => els.map((a) => [a.textContent.trim(), a.getAttribute('href')]))).toEqual([
+      ['Start or join a watchparty', 'register.php'], ['Log in', 'login.php'], ['Create your account', 'register.php']]);
+    await expect(page.locator('.v-login')).toHaveText('Already have an account? Log in');
     await expect(page.locator('h2')).toHaveText([
       'What movie night looks like', "Three steps to tonight's pick", 'Movie night is waiting.']);
   });
@@ -58,9 +60,9 @@ test.describe('content', () => {
   test('the backup titles and the ticket start out matching, with the poster paths from sample_data.sql', async ({ page }) => {
     await page.goto('/index.php');
     expect(await order(page)).toEqual(START);
-    expect(await scores(page)).toEqual(['+2', '+2', '0']);
+    expect(await scores(page)).toEqual(['3/1', '2/0', '1/1']);
     await expect(page.locator('.demo-rank')).toHaveText(["Tonight's pick", '#2', '#3']);
-    await expectTicketMatchesTop(page, 'Parasite', 'Movie · Thriller', '+2', POSTERS[0]);
+    await expectTicketMatchesTop(page, 'Parasite', 'Movie · Thriller', '3/1', POSTERS[0]);
     await expect(page.locator('#ticket button')).toHaveCount(0); // no voting on the ticket
     await expect(page.locator('.demo-meta')).toHaveText(['Movie · Thriller', 'Movie · Sci-Fi', 'TV show · Thriller']);
     const srcs = await page.locator('.demo-poster img').evaluateAll((imgs) => imgs.map((i) => i.getAttribute('src')));
@@ -120,12 +122,13 @@ test.describe('trying the votes', () => {
     await page.goto('/index.php');
     await up(page, 'Everything Everywhere All at Once').click();
     expect(await order(page)).toEqual(['Everything Everywhere All at Once', 'Parasite', 'Severance']);
-    expect(await scores(page)).toEqual(['+3', '+2', '0']);
+    expect(await scores(page)).toEqual(['3/0', '3/1', '1/1']);
     await expect(page.locator('.demo-rank')).toHaveText(["Tonight's pick", '#2', '#3']);
     await expect(up(page, 'Everything Everywhere All at Once')).toHaveAttribute('aria-pressed', 'true');
-    await expectTicketMatchesTop(page, 'Everything Everywhere All at Once', 'Movie · Sci-Fi', '+3', POSTERS[1]);
-    await expect(page.locator('#demo-status')).toHaveText('Everything Everywhere All at Once: +3, number 1 in the queue.');
+    await expectTicketMatchesTop(page, 'Everything Everywhere All at Once', 'Movie · Sci-Fi', '3/0', POSTERS[1]);
+    await expect(page.locator('#demo-status')).toHaveText('Everything Everywhere All at Once: 3 up, 0 down, number 1 in the queue.');
     await expect(up(page, 'Everything Everywhere All at Once')).toBeFocused(); // the card moved, the focus stayed
+    await expect(page.locator('#ticket .vote-count.is-active')).toHaveText('3 up (your vote)'); // highlighted there too
   });
 
   test('clicking the same vote again clears it; the other thumb replaces it', async ({ page }) => {
@@ -136,25 +139,27 @@ test.describe('trying the votes', () => {
     expect(await order(page)).toEqual(['Everything Everywhere All at Once', 'Parasite', 'Severance']);
     await minus.click();                       // cleared: the tie goes back to the original order
     expect(await order(page)).toEqual(START);
-    expect(await scores(page)).toEqual(['+2', '+2', '0']);
+    expect(await scores(page)).toEqual(['3/1', '2/0', '1/1']);
     await expect(minus).toHaveAttribute('aria-pressed', 'false');
-    await expectTicketMatchesTop(page, 'Parasite', 'Movie · Thriller', '+2', POSTERS[0]);
+    await expectTicketMatchesTop(page, 'Parasite', 'Movie · Thriller', '3/1', POSTERS[0]);
+
+    await expect(page.locator('.vote-count.is-active')).toHaveCount(0);
 
     await plus.click();
-    expect(await scores(page)).toEqual(['+3', '+2', '0']);
-    await minus.click();                       // one vote per card: +3 becomes +1, never both
-    expect(await scores(page)).toEqual(['+2', '+1', '0']);
+    expect(await scores(page)).toEqual(['4/1', '2/0', '1/1']);
+    await minus.click();                       // one vote per card: it moves to the other thumb
+    expect(await scores(page)).toEqual(['2/0', '3/2', '1/1']);
     await expect(plus).toHaveAttribute('aria-pressed', 'false');
     await expect(minus).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('a negative score, and the keyboard works', async ({ page }) => {
+  test('more down than up, and the keyboard works', async ({ page }) => {
     await page.goto('/index.php');
     await down(page, 'Severance').focus();
     await page.keyboard.press('Enter');
-    expect(await scores(page)).toEqual(['+2', '+2', '-1']);
+    expect(await scores(page)).toEqual(['3/1', '2/0', '1/2']);
     await page.keyboard.press('Space');
-    expect(await scores(page)).toEqual(['+2', '+2', '0']);
+    expect(await scores(page)).toEqual(['3/1', '2/0', '1/1']);
   });
 
   test('nothing is sent or saved', async ({ page, context }) => {
@@ -172,36 +177,67 @@ test.describe('trying the votes', () => {
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
     await page.reload();
     expect(await order(page)).toEqual(START);
-    expect(await scores(page)).toEqual(['+2', '+2', '0']);
+    expect(await scores(page)).toEqual(['3/1', '2/0', '1/1']);
   });
 });
 
 test.describe('the three-step slideshow', () => {
   const STEPS = ['Start a group', 'Add what you want', 'Vote and press play'];
 
-  test('ResponsiveSlides runs it: three steps, three dots, and a Pause/Play button', async ({ page }) => {
+  test('ResponsiveSlides runs it: three steps, three dots, and no Pause button', async ({ page }) => {
     await page.goto('/index.php');
     await expect(page.locator('#steps-slides')).toHaveClass(/\brslides\b/); // the plugin adds this class
     await expect(page.locator('#steps-slides h3')).toHaveText(STEPS);
     await expect(page.locator('#steps-dots a')).toHaveCount(3);
 
-    const toggle = page.locator('#steps-toggle');
-    await expect(toggle).toHaveText('Pause');
-    await toggle.click();
-    await expect(toggle).toHaveText('Play');
-    await expect(toggle).toHaveAttribute('aria-label', 'Play the slideshow');
-    await toggle.click();
-    await expect(toggle).toHaveText('Pause');
+    await expect(page.locator('.v-steps button')).toHaveCount(0);
+    await expect(page.locator('.v-steps')).not.toContainText(/pause|play the/i);
   });
 
-  test('reduced motion: it starts paused, and the dots still work', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The page's clock is a fake one here, so nothing really waits.
+  const step = (page) => page.locator('#steps-dots a').evaluateAll((dots) => dots.findIndex((d) => d.hasAttribute('aria-current')) + 1);
+  async function openWithClock(page) {
+    await page.clock.install();
     await page.goto('/index.php');
-    await expect(page.locator('#steps-toggle')).toHaveText('Play');
-    const dots = page.locator('#steps-dots a');
-    await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+    await page.mouse.move(0, 0);
+    expect(await step(page)).toBe(1);
+  }
+
+  test('it moves on by itself, and pauses while the mouse is over it', async ({ page }) => {
+    await openWithClock(page);
+    await page.clock.runFor(2600);
+    expect(await step(page)).toBe(2);
+    await page.locator('#steps-slides').hover();
+    await page.clock.runFor(20000);
+    expect(await step(page)).toBe(2);
+    await page.mouse.move(0, 0);
+    await page.clock.runFor(2600);
+    expect(await step(page)).toBe(3);
+  });
+
+  test('it pauses while the keyboard is on a dot, also after the mouse passes over', async ({ page }) => {
+    await openWithClock(page);
+    await page.locator('.demo-votes button').last().focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Show step 1' })).toBeFocused();
+    await page.clock.runFor(20000);
+    expect(await step(page)).toBe(1);
+    await page.locator('#steps-slides').hover();
+    await page.mouse.move(0, 0);
+    await page.clock.runFor(20000);
+    expect(await step(page)).toBe(1);            // still on the dot
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); }
+    await page.clock.runFor(2600);
+    expect(await step(page)).toBe(2);
+  });
+
+  test('reduced motion: it never moves by itself, and the dots still work', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openWithClock(page);
+    await page.clock.runFor(20000);
+    expect(await step(page)).toBe(1);
     await page.getByRole('link', { name: 'Show step 3' }).click();
-    await expect(dots.nth(2)).toHaveAttribute('aria-current', 'true');
+    expect(await step(page)).toBe(3);
     await expect(page.locator('#steps-dots a[aria-current]')).toHaveCount(1);
     await expect(page.locator('#steps-slides > li').nth(2)).toHaveClass(/rslides\d+_on/);
   });
@@ -217,6 +253,8 @@ test.describe('without JavaScript', () => {
     for (const step of await page.locator('#steps-slides h3').all()) { await expect(step).toBeVisible(); }
     for (const hidden of ['.v-demo-try', '.steps-controls']) { await expect(page.locator(hidden)).toBeHidden(); }
     for (const votes of await page.locator('.demo-votes').all()) { await expect(votes).toBeHidden(); }
+    await expect(page.locator('.demo-counts').first()).toBeVisible(); // the counts, without buttons
+    expect(await voteCounts(page.locator('.demo-counts').first())).toBe('3/1');
   });
 });
 

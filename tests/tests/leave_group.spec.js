@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { uniqueUsername, login, createGroup, createdJoinCode } = require('../helpers/users');
+const { uniqueUsername, login, createGroup, createdJoinCode, voteCounts } = require('../helpers/users');
 const { queryTestDb, execTestDb } = require('../helpers/db');
 
 const PASSWORD = 'popcorn42';
@@ -111,7 +111,7 @@ test('a member leaves: confirmation, notice, no access, votes and titles handled
   await join(page, leaver, code);
   await page.goto(`/group.php?id=${groupId}`);
   await expect(page.locator('.member-count')).toHaveText('2 members');
-  await expect(page.locator('h2:has-text("Watched") ~ .table-scroll .score')).toHaveText('2'); // final score unchanged
+  expect(await voteCounts(page.locator('h2:has-text("Watched") ~ .table-scroll'))).toBe('2/0'); // final votes unchanged
 });
 
 test('the owner leaves: the longest-standing member takes over, not the lowest user_id', async ({ page }) => {

@@ -14,7 +14,7 @@ $topPicks      = [];    // the queued titles, best first
 if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
     require 'db.php';
     require 'tmdb.php';        // for tmdbIsPosterPathValid() only - no TMDB call is made here
-    require 'queue_rank.php';  // the same ranking as group.php
+    require 'queue_rank.php';  // the same ranking and vote counts as group.php
     $userId = (int) $_SESSION['user_id'];
 
     // 1. last_group is a convenience only: validate it as an integer and
@@ -52,7 +52,8 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
         $stmt = $pdo->prepare(
             "SELECT t.name AS title_name, t.media_type, t.release_year, t.poster_path,
                     ge.name AS genre_name,
-                    " . QUEUE_SCORE_SQL . " AS score
+                    " . QUEUE_SCORE_SQL . " AS score,
+                    " . QUEUE_COUNTS_SQL . "
                FROM group_titles gt
                JOIN titles t ON t.title_id = gt.title_id
                LEFT JOIN genres ge ON ge.genre_id = t.genre_id
@@ -62,7 +63,7 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
                        t.release_year, t.poster_path, ge.name
               ORDER BY " . QUEUE_ORDER_SQL
         );
-        $stmt->execute([(int) $carouselGroup['group_id']]);
+        $stmt->execute([$userId, (int) $carouselGroup['group_id']]);
         $topPicks = $stmt->fetchAll();
     }
 } else {
@@ -83,19 +84,20 @@ function pickMeta($pick) {
     return (($pick['media_type'] === 'show') ? 'TV show' : 'Movie')
          . ($pick['genre_name'] ? ' · ' . $pick['genre_name'] : '');
 }
-function pickScore($pick) {
-    $score = (int) $pick['score'];
-    return ($score > 0 ? '+' : '') . $score;
+function pickVotes($pick) {
+    return voteCounts($pick['ups'], $pick['downs'], $pick['my_vote']);
 }
-// The TMDB poster, or a dark box with the title in it when there is none. The
-// title is always printed beside it as well, so screen readers skip this one.
+// A dark box with the title in it, and the TMDB poster on top if there is one. A poster
+// that doesn't load removes itself (onerror), so the box is what you see. The title is
+// always printed beside it as well, so screen readers skip this one.
 // $lazy: only load it when it is about to scroll into view.
 function pickPoster($pick, $class, $lazy = false) {
+    $img = '';
     if (tmdbIsPosterPathValid($pick['poster_path'])) {
-        return '<img class="' . $class . '" src="https://image.tmdb.org/t/p/w342' . e($pick['poster_path'])
-             . '" alt="" width="342" height="513"' . ($lazy ? ' loading="lazy"' : '') . '>';
+        $img = '<img src="https://image.tmdb.org/t/p/w342' . e($pick['poster_path']) . '" alt=""'
+             . ($lazy ? ' loading="lazy"' : '') . ' onerror="this.remove()">';
     }
-    return '<span class="' . $class . ' no-poster" aria-hidden="true"><span>' . e($pick['title_name']) . '</span></span>';
+    return '<span class="' . $class . ' no-poster poster-box" aria-hidden="true"><span>' . e($pick['title_name']) . '</span>' . $img . '</span>';
 }
 
 include 'header.php';
@@ -128,7 +130,7 @@ include 'header.php';
         <p class="ticket-label">Tonight's pick</p>
         <p class="ticket-title"><?php echo e($tonight['title_name']); ?></p>
         <p class="ticket-meta"><?php echo e(pickMeta($tonight)); ?></p>
-        <p class="ticket-score"><?php echo e(pickScore($tonight)); ?></p>
+        <p class="ticket-votes"><?php echo pickVotes($tonight); ?></p>
       </div>
     </div>
     <?php endif; ?>
@@ -155,7 +157,7 @@ include 'header.php';
                 <strong class="demo-title"><?php echo e($pick['title_name']); ?></strong>
                 <span class="demo-meta"><?php echo e(pickMeta($pick)); ?></span>
               </span>
-              <span class="demo-foot"><span class="demo-score"><?php echo e(pickScore($pick)); ?></span></span>
+              <span class="demo-foot"><?php echo pickVotes($pick); ?></span>
             </a>
           </li>
         <?php endforeach; ?>

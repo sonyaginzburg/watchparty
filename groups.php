@@ -113,27 +113,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $groupId = (int) $found['group_id'];
 
-                $checkMember = $pdo->prepare(
-                    'SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?'
-                );
-                $checkMember->execute([$groupId, $currentUserId]);
+                try {
+                    $pdo->beginTransaction();
 
-                if ($checkMember->fetchColumn()) {
-                    $errors[] = "You're already a member of that group.";
-                } else {
-                    try {
+                    // FOR UPDATE locks this group's row until commit. Someone else joining
+                    // (or leaving) at the same moment waits here, so two people can't both
+                    // count 19 members and both take the last place.
+                    $lock = $pdo->prepare('SELECT join_code FROM watch_groups WHERE group_id = ? FOR UPDATE');
+                    $lock->execute([$groupId]);
+                    $currentCode = $lock->fetchColumn();
+
+                    $count = $pdo->prepare(
+                        'SELECT COUNT(*) AS members, COALESCE(SUM(user_id = ?), 0) AS mine
+                           FROM group_members WHERE group_id = ?'
+                    );
+                    $count->execute([$currentUserId, $groupId]);
+                    $current = $count->fetch();
+
+                    if ($currentCode !== $joinCode) {
+                        // The group was deleted, or got a new code, a split second ago.
+                        $errors[] = "That join code didn't work. Check it with the person who shared it.";
+                    } elseif ((int) $current['mine'] > 0) {
+                        $errors[] = "You're already a member of that group.";
+                    } elseif ((int) $current['members'] >= MAX_GROUP_MEMBERS) {
+                        $errors[] = 'This group is full. A group can have at most ' . MAX_GROUP_MEMBERS . ' members.';
+                    } else {
                         $pdo->prepare(
                             'INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, ?)'
                         )->execute([$groupId, $currentUserId, 'member']);
-
-                        $_SESSION['csrf'] = bin2hex(random_bytes(16));
-                        flash('You joined ' . $found['name'] . '.');
-                        header('Location: groups.php');
-                        exit;
-                    } catch (PDOException $ex) {
-                        error_log('groups.php join: ' . $ex->getMessage());
-                        $errors[] = 'Sorry, something went wrong while joining the group. Please try again.';
                     }
+                    $pdo->commit();
+                } catch (PDOException $ex) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    error_log('groups.php join: ' . $ex->getMessage());
+                    $errors[] = 'Sorry, something went wrong while joining the group. Please try again.';
+                }
+
+                if (!$errors) {
+                    $_SESSION['csrf'] = bin2hex(random_bytes(16));
+                    flash('You joined ' . $found['name'] . '.');
+                    header('Location: groups.php');
+                    exit;
                 }
             }
         }

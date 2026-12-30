@@ -8,7 +8,7 @@ require_once 'flash.php';
 
 // Already logged in? No need to register.
 if (!empty($_SESSION['LoggedIn'])) {
-    header('Location: content.php');
+    header('Location: groups.php');
     exit;
 }
 

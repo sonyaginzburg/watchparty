@@ -34,16 +34,6 @@ if (!$group) {
 
 $isOwner = ($group['role'] === 'owner');
 
-// Thumbs up / thumbs down icons for the vote buttons, drawn inline (no image
-// files, no icon library). The thumbs-down is the same path flipped upside
-// down. currentColor means CSS sets the color; aria-hidden because the button's
-// aria-label already says what it does. CSS fills the icon for my current vote.
-$thumbPath = '<path d="M3 10h4v11H3z M7 10l4-7c1.5 0 2.5 1.2 2 2.8L12 10h7c1.2 0 2 1 1.8 2.2l-1.3 7c-.2 1-1 1.8-2 1.8H7z"/>';
-$thumbSvgAttrs = 'class="vote-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"'
-               . ' stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"';
-$thumbUpIcon   = '<svg ' . $thumbSvgAttrs . '>' . $thumbPath . '</svg>';
-$thumbDownIcon = '<svg ' . $thumbSvgAttrs . '><g transform="matrix(1 0 0 -1 0 24)">' . $thumbPath . '</g></svg>';
-
 // Remember this as a convenience only - every future read of this cookie
 // re-checks membership on the server, never trusts it alone. Set now,
 // before any HTML output (header.php is the first include that prints any).
@@ -54,9 +44,8 @@ setcookie('last_group', (string) $groupId, [
     'samesite' => 'Lax',
 ]);
 
-// Ranked queue: score is SUM(votes), 0/NULL-safe so a title with no votes
-// still appears. "my_vote" picks out just my own row out of all the votes
-// on that title, via the same single join (no per-row query needed).
+// Ranked queue: ordered by score (ups minus downs), 0/NULL-safe so a title with
+// no votes still appears. The counts and my own vote come from the same single join.
 $queueStmt = $pdo->prepare(
     "SELECT gt.group_title_id, gt.reason, gt.added_at,
             t.name AS title_name, t.media_type, t.release_year,
@@ -67,7 +56,7 @@ $queueStmt = $pdo->prepare(
                JOIN streaming_services s ON s.service_id = ts.service_id
               WHERE ts.title_id = t.title_id) AS services,
             " . QUEUE_SCORE_SQL . " AS score,
-            MAX(CASE WHEN v.user_id = ? THEN v.value END) AS my_vote
+            " . QUEUE_COUNTS_SQL . "
        FROM group_titles gt
        JOIN titles t ON t.title_id = gt.title_id
        LEFT JOIN genres ge ON ge.genre_id = t.genre_id
@@ -81,13 +70,13 @@ $queueStmt = $pdo->prepare(
 $queueStmt->execute([$currentUserId, $groupId]);
 $queue = $queueStmt->fetchAll();
 
-// Same score calculation as the queue, but the final/frozen number - votes
-// on a watched title no longer change (vote.php rejects them).
+// The same counts as the queue, but final: votes on a watched title no longer
+// change (vote.php doesn't accept them).
 $watchedStmt = $pdo->prepare(
     "SELECT gt.group_title_id, gt.watched_at,
             t.name AS title_name, t.media_type, t.release_year,
             ge.name AS genre_name, u.username AS added_by_name,
-            COALESCE(SUM(v.value), 0) AS score
+            " . QUEUE_COUNTS_SQL . "
        FROM group_titles gt
        JOIN titles t ON t.title_id = gt.title_id
        LEFT JOIN genres ge ON ge.genre_id = t.genre_id
@@ -97,7 +86,7 @@ $watchedStmt = $pdo->prepare(
       GROUP BY gt.group_title_id, gt.watched_at, t.name, t.media_type, t.release_year, ge.name, u.username
       ORDER BY gt.watched_at DESC"
 );
-$watchedStmt->execute([$groupId]);
+$watchedStmt->execute([$currentUserId, $groupId]);
 $watched = $watchedStmt->fetchAll();
 
 // Everyone in the group: owner first, then whoever joined earliest (user_id
@@ -162,7 +151,7 @@ if (isset($_GET['confirm_leave'])):
         <li>You will no longer see this group or its list.</li>
         <li>Your votes on queued titles will be removed. Votes on watched titles stay.</li>
         <li>Titles you added stay on the group's list.</li>
-        <li>You can rejoin later with the join code<?php echo $isOwner ? ', as a regular member' : ''; ?>.</li>
+        <li>You can rejoin later with the join code<?php echo $isOwner ? ', as a regular member' : ''; ?>, if the group isn't full.</li>
       </ul>
     <?php endif; ?>
     <div class="actions">
@@ -236,8 +225,7 @@ endif;
               <th>Streaming on</th>
               <th>Why watch it</th>
               <th>Added by</th>
-              <th>Score</th>
-              <th>Your vote</th>
+              <th>Votes</th>
               <?php if ($isOwner): ?><th>Owner actions</th><?php endif; ?>
             </tr>
           </thead>
@@ -255,22 +243,21 @@ endif;
                 <td><?php echo $row['reason'] ? e($row['reason']) : '-'; ?></td>
                 <td><?php echo e($row['added_by_name']); ?></td>
                 <td>
-                  <span class="<?php echo ((int) $row['score'] === 0) ? 'score-zero' : 'score'; ?>">
-                    <?php echo (int) $row['score']; ?>
-                  </span>
-                </td>
-                <td>
+                  <?php /* The buttons' aria-labels replace the numbers inside them, so say the counts here. */ ?>
+                  <span class="visually-hidden"><?php echo (int) $row['ups']; ?> up, <?php echo (int) $row['downs']; ?> down</span>
                   <form action="vote.php" method="post" class="vote-form">
                     <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
                     <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
+                    <?php /* Where to come back to if the title is gone by the time this is sent. */ ?>
+                    <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
                     <button type="submit" name="action" value="up"
                       class="vote-btn vote-up <?php echo ($myVote === 1) ? 'is-active' : ''; ?>"
                       aria-label="Vote up for <?php echo e($row['title_name']); ?>" title="Vote up"
-                      aria-pressed="<?php echo ($myVote === 1) ? 'true' : 'false'; ?>"><?php echo $thumbUpIcon; ?></button>
+                      aria-pressed="<?php echo ($myVote === 1) ? 'true' : 'false'; ?>"><?php echo thumbIcon('up'); ?><span class="vote-number"><?php echo (int) $row['ups']; ?></span></button>
                     <button type="submit" name="action" value="down"
                       class="vote-btn vote-down <?php echo ($myVote === -1) ? 'is-active' : ''; ?>"
                       aria-label="Vote down for <?php echo e($row['title_name']); ?>" title="Vote down"
-                      aria-pressed="<?php echo ($myVote === -1) ? 'true' : 'false'; ?>"><?php echo $thumbDownIcon; ?></button>
+                      aria-pressed="<?php echo ($myVote === -1) ? 'true' : 'false'; ?>"><?php echo thumbIcon('down'); ?><span class="vote-number"><?php echo (int) $row['downs']; ?></span></button>
                     <button type="submit" name="action" value="clear" class="vote-btn vote-clear"
                       aria-label="Clear my vote for <?php echo e($row['title_name']); ?>">Clear</button>
                   </form>
@@ -319,7 +306,7 @@ endif;
               <th>Title</th>
               <th>Genre</th>
               <th>Watched on</th>
-              <th>Final score</th>
+              <th>Final votes</th>
               <th>Added by</th>
             </tr>
           </thead>
@@ -332,11 +319,7 @@ endif;
                 </td>
                 <td><?php echo $row['genre_name'] ? e($row['genre_name']) : '-'; ?></td>
                 <td><?php echo e(date('M j, Y g:i A', strtotime($row['watched_at']))); ?></td>
-                <td>
-                  <span class="<?php echo ((int) $row['score'] === 0) ? 'score-zero' : 'score'; ?>">
-                    <?php echo (int) $row['score']; ?>
-                  </span>
-                </td>
+                <td><?php echo voteCounts($row['ups'], $row['downs'], $row['my_vote']); ?></td>
                 <td><?php echo e($row['added_by_name']); ?></td>
               </tr>
             <?php endforeach; ?>

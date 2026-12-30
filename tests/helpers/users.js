@@ -41,4 +41,10 @@ async function createdJoinCode(page) {
   return text.match(/Share join code ([A-Z0-9]+) with/)[1];
 }
 
-module.exports = { uniqueUsername, login, createGroup, createdJoinCode };
+// The counts beside the thumbs inside `scope` (a card, a table row...), as "ups/downs".
+async function voteCounts(scope) {
+  const read = (dir) => scope.locator(`.vote-${dir} .vote-number`).first().textContent();
+  return `${await read('up')}/${await read('down')}`;
+}
+
+module.exports = { voteCounts, uniqueUsername, login, createGroup, createdJoinCode };

@@ -2,16 +2,16 @@
 
 Logged in, the home page shows the queued titles of your group as cards, the first one on a
 gold ticket too, ranked like the
-group page (score, then earliest added; the shared SQL is in `queue_rank.php`). The group is the
+group page (thumbs up minus thumbs down, then earliest added; the shared SQL is in `queue_rank.php`). The group is the
 one in your `last_group` cookie if you are a member of it, otherwise the group you joined most
-recently. Titles without a TMDB poster get a box with the title instead. In no group, or
+recently. Titles without a TMDB poster, or with one that doesn't load, get a box with the title instead. In no group, or
 with an empty queue, you see a button for the next step instead. The Top picks box is as wide as its
 cards, up to 5; with more, the row scrolls sideways. With 1 or 2 titles there is an "Add more titles" card.
 
 Logged out, you see `home_visitor.php`: an example queue with votes you can try (jQuery only,
-nothing is saved) and a three-step slideshow (ResponsiveSlides) with a Pause button. It never touches the database.
+nothing is saved) and a three-step slideshow (ResponsiveSlides) that pauses on hover and keyboard focus. It never touches the database.
 
-The example queue shows 5 popular movies from US theaters, rated G to PG-13, with made-up scores.
+The example queue shows 5 popular movies from US theaters, rated G to PG-13, with made-up votes.
 `popular_movies.php` gets them from TMDB at most once a day and saves them in
 `popular_movies.cache.json` (not committed, and blocked from the web by `.htaccess`). If TMDB doesn't
 answer within 2 seconds, the saved list is used until it is 7 days old, and TMDB is asked again after
@@ -23,6 +23,11 @@ and Severance instead. **Recheck by May 30, 2027:** their poster paths are writt
 for at most 6 months. `tmdb_refresh_stale.php` updates the database but not these two files. Look the
 titles up again, change the paths in both files (and `tmdb_synced_at` in `sample_data.sql`), and
 write the next date here.
+
+## Groups
+
+Logging in opens **Your groups** (`groups.php`). A group can have at most 20 members (`MAX_GROUP_MEMBERS`
+in `join_code.php`); after that, joining says "This group is full."
 
 The site's two fonts are in `fonts/`, with their licenses.
 

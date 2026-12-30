@@ -1,7 +1,7 @@
 // The logged-in home page (index.php): greeting, ticket and top-pick cards from
 // the database. All titles are invented and inserted straight into watchparty_test.
 const { test, expect } = require('@playwright/test');
-const { uniqueUsername, login, createGroup } = require('../helpers/users');
+const { uniqueUsername, login, createGroup, voteCounts } = require('../helpers/users');
 const { queryTestDb, execTestDb } = require('../helpers/db');
 
 const VOTERS = [1, 2, 3]; // maya, jordan, sam: enough for scores from -3 to +3
@@ -79,7 +79,13 @@ test.describe('top picks for a member', () => {
     ];
     expect(await cardTitles(page)).toEqual(expected);
     expect(await page.locator('.demo-rank').allTextContents()).toEqual(["Tonight's pick", '#2', '#3', '#4']);
-    expect(await page.locator('.demo-score').allTextContents()).toEqual(['+3', '+1', '0', '-1']);
+    const counts = [];
+    for (const card of await page.locator('.demo-card').all()) { counts.push(await voteCounts(card)); }
+    expect(counts).toEqual(['3/0', '1/0', '0/0', '0/1']);
+    // sam voted only on the first; the others' votes are counted but not highlighted.
+    await expect(page.locator('.demo-card .vote-count.is-active')).toHaveCount(1);
+    await expect(page.locator('.demo-card').first().locator('.vote-count.is-active')).toHaveText('3 up (your vote)');
+    await expect(page.locator('.demo-card button')).toHaveCount(0); // no voting here
     const links = page.locator('.demo-card');
     for (let i = 0; i < 4; i++) {
       await expect(links.nth(i)).toHaveAttribute('href', `group.php?id=${groupId}`);
@@ -95,12 +101,46 @@ test.describe('top picks for a member', () => {
     await expect(page.getByRole('link', { name: 'Open group', exact: true })).toHaveAttribute('href', `group.php?id=${groupId}`);
     await expect(page.locator('.ticket-title')).toHaveText(expected[0]);
     await expect(page.locator('.ticket-meta')).toHaveText('Movie');
-    await expect(page.locator('.ticket-score')).toHaveText('+3');
+    expect(await voteCounts(page.locator('#ticket'))).toBe('3/0');
+    await expect(page.locator('#ticket .vote-count.is-active')).toHaveText('3 up (your vote)');
 
     // Same ordering as the group page's queue table.
     await page.goto(`/group.php?id=${groupId}`);
     const groupOrder = await page.locator('.data-table').first().locator('tbody tr td:nth-child(2) strong').allTextContents();
     expect(groupOrder).toEqual(expected);
+  });
+
+  test('mixed votes: both counts show, my down vote is highlighted, and ups minus downs still ranks', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `Mixed ${Date.now()}`);
+    const t = Date.now();
+    seedQueue(groupId, [
+      { name: `Split ${t}`, score: 2, addedAt: '2026-01-01 10:00:00' }, // maya and jordan up...
+      { name: `Liked ${t}`, score: 2, addedAt: '2026-01-02 10:00:00' },
+    ]);
+    execTestDb(`INSERT INTO votes (group_title_id, user_id, value) SELECT gt.group_title_id, 3, -1 FROM group_titles gt
+                JOIN titles t ON t.title_id = gt.title_id WHERE t.name = 'Split ${t}';`); // ...and sam down
+    await page.goto('/index.php');
+    expect(await cardTitles(page)).toEqual([`Liked ${t}`, `Split ${t}`]);
+    const split = page.locator('.demo-card').nth(1);
+    expect(await voteCounts(split)).toBe('2/1');
+    await expect(split.locator('.vote-count.is-active')).toHaveText('1 down (your vote)');
+    await page.goto(`/group.php?id=${groupId}`);
+    expect(await page.locator('#queue-scroll tbody strong').allTextContents()).toEqual([`Liked ${t}`, `Split ${t}`]);
+    expect(await voteCounts(page.locator('#queue-scroll tbody tr').nth(1))).toBe('2/1');
+  });
+
+  test('a poster that does not load leaves the box with the title, on the card and the ticket', async ({ page }) => {
+    await login(page, 'sam', 'popcorn42');
+    const groupId = await createGroup(page, `Broken ${Date.now()}`);
+    const name = `Broken Poster ${Date.now()}`;
+    seedQueue(groupId, [{ name, score: 1, addedAt: '2026-01-01 10:00:00', poster: '/broken.jpg' }]);
+    await page.goto('/index.php', { waitUntil: 'networkidle' }); // the route above answers 404
+    await expect(page.locator('main img')).toHaveCount(0);
+    for (const box of ['.demo-poster', '.ticket-poster']) {
+      await expect(page.locator(`${box} > span`)).toHaveText(name);
+      await expect(page.locator(`${box} > span`)).toBeVisible();
+    }
   });
 
   test('a group with more than 5 queued titles shows them all in ranked order (ties: earliest added first)', async ({ page }) => {
@@ -147,12 +187,14 @@ test.describe('top picks for a member', () => {
       { name: `Sneaky Pelican ${t}`, score: 1, addedAt: '2026-01-01 10:00:00', poster: '../evil.jpg', mediaType: 'show' },
     ]);
 
+    await page.unroute('https://image.tmdb.org/**'); // here the poster loads
+    await page.route('https://image.tmdb.org/**', (route) => route.fulfill({ path: require('path').resolve(__dirname, '..', '..', 'logo.png') }));
     await page.goto('/index.php');
     const cards = page.locator('.demo-card');
     await expect(cards).toHaveCount(3);
     const src = 'https://image.tmdb.org/t/p/w342/pelican-poster.jpg';
-    await expect(cards.nth(0).locator('img.demo-poster')).toHaveAttribute('src', src);
-    await expect(page.locator('#ticket img.ticket-poster')).toHaveAttribute('src', src);
+    await expect(cards.nth(0).locator('.demo-poster img')).toHaveAttribute('src', src);
+    await expect(page.locator('#ticket .ticket-poster img')).toHaveAttribute('src', src);
     await expect(page.locator('.ticket-meta')).toHaveText('Movie · Comedy');
 
     await expect(cards.nth(1).locator('img')).toHaveCount(0);
@@ -290,7 +332,9 @@ test.describe('the Top picks box fits its cards', () => {
 
   test('posters after the fifth wait until they are scrolled near', async ({ page }) => {
     await groupWith(page, 8);
-    const lazy = await page.locator('img.demo-poster').evaluateAll((imgs) => imgs.map((i) => i.loading === 'lazy'));
+    // Read from the page's HTML: a poster that failed to load is no longer in the page itself.
+    const html = await (await page.request.get('/index.php')).text();
+    const lazy = [...html.matchAll(/class="demo-poster[^]*?<img ([^>]*)>/g)].map((m) => m[1].includes('loading="lazy"'));
     expect(lazy).toEqual([false, false, false, false, false, true, true, true]);
   });
 });
@@ -391,7 +435,7 @@ test.describe('layout', () => {
         }
         for (const card of document.querySelectorAll('.demo-card')) {
           const c = card.getBoundingClientRect();
-          for (const el of card.querySelectorAll('.demo-title, .demo-poster, .demo-score')) {
+          for (const el of card.querySelectorAll('.demo-title, .demo-poster, .vote-counts')) {
             const r = el.getBoundingClientRect();
             if (r.right > c.right + 1 || r.bottom > c.bottom + 1) { bad.push('outside card: ' + el.className); }
           }
