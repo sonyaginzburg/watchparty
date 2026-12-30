@@ -9,7 +9,7 @@ function e($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 // it is only opened inside the logged-in branch below.
 $continueGroup = null;  // the group in a valid last_group cookie
 $carouselGroup = null;  // the group this page is about
-$topPicks      = [];    // up to 5 queued titles, best first
+$topPicks      = [];    // the queued titles, best first
 
 if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
     require 'db.php';
@@ -47,7 +47,7 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
         $carouselGroup = $stmt->fetch();
     }
 
-    // 3. Its top 5 queued titles, ranked exactly like group.php.
+    // 3. Its queued titles, ranked exactly like group.php.
     if ($carouselGroup) {
         $stmt = $pdo->prepare(
             "SELECT t.name AS title_name, t.media_type, t.release_year, t.poster_path,
@@ -60,8 +60,7 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
               WHERE gt.group_id = ? AND gt.status = 'queued'
               GROUP BY gt.group_title_id, gt.added_at, t.name, t.media_type,
                        t.release_year, t.poster_path, ge.name
-              ORDER BY " . QUEUE_ORDER_SQL . "
-              LIMIT 5"
+              ORDER BY " . QUEUE_ORDER_SQL
         );
         $stmt->execute([(int) $carouselGroup['group_id']]);
         $topPicks = $stmt->fetchAll();
@@ -71,6 +70,13 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
     exit;
 }
 $showPicks = (bool) $topPicks;
+
+// The Top picks box is as wide as its cards, 5 at most. With 1 or 2 titles an "Add
+// more titles" card takes the next spot; with more than 5 the row scrolls sideways.
+$pickCount   = count($topPicks);
+$showAddCard = ($pickCount === 1 || $pickCount === 2);
+$scrollPicks = ($pickCount > 5);
+$cardsWide   = $showAddCard ? $pickCount + 1 : min(5, $pickCount);
 
 // The words for one pick, shared by the ticket and the cards.
 function pickMeta($pick) {
@@ -83,10 +89,11 @@ function pickScore($pick) {
 }
 // The TMDB poster, or a dark box with the title in it when there is none. The
 // title is always printed beside it as well, so screen readers skip this one.
-function pickPoster($pick, $class) {
+// $lazy: only load it when it is about to scroll into view.
+function pickPoster($pick, $class, $lazy = false) {
     if (tmdbIsPosterPathValid($pick['poster_path'])) {
         return '<img class="' . $class . '" src="https://image.tmdb.org/t/p/w342' . e($pick['poster_path'])
-             . '" alt="" width="342" height="513">';
+             . '" alt="" width="342" height="513"' . ($lazy ? ' loading="lazy"' : '') . '>';
     }
     return '<span class="' . $class . ' no-poster" aria-hidden="true"><span>' . e($pick['title_name']) . '</span></span>';
 }
@@ -131,14 +138,19 @@ include 'header.php';
 <?php if ($showPicks): ?>
 <section class="v-demo m-home" aria-labelledby="top-picks-heading">
   <div class="wrap">
-    <div class="demo-panel">
+    <div class="demo-panel picks<?php echo $scrollPicks ? ' picks-many' : ''; ?>" style="--cards: <?php echo $cardsWide; ?>">
       <h2 id="top-picks-heading">Top picks in <?php echo e($carouselGroup['name']); ?></h2>
+      <?php if ($scrollPicks): ?>
+        <p class="picks-note"><?php echo $pickCount; ?> titles, scroll sideways for more</p>
+      <?php endif; ?>
+      <?php /* tabindex="0" lets the keyboard reach the row, so the arrow keys can scroll it. */ ?>
+      <div class="picks-scroll"<?php echo $scrollPicks ? ' tabindex="0" role="group" aria-label="Top picks, scrolls sideways"' : ''; ?>>
       <ol class="demo-queue">
         <?php foreach ($topPicks as $i => $pick): ?>
           <li>
             <a class="demo-card<?php echo ($i === 0) ? ' is-top' : ''; ?>" href="group.php?id=<?php echo (int) $carouselGroup['group_id']; ?>">
               <span class="demo-rank"><?php echo ($i === 0) ? "Tonight's pick" : '#' . ($i + 1); ?></span>
-              <?php echo pickPoster($pick, 'demo-poster'); ?>
+              <?php echo pickPoster($pick, 'demo-poster', $i >= 5); ?>
               <span class="demo-info">
                 <strong class="demo-title"><?php echo e($pick['title_name']); ?></strong>
                 <span class="demo-meta"><?php echo e(pickMeta($pick)); ?></span>
@@ -147,7 +159,13 @@ include 'header.php';
             </a>
           </li>
         <?php endforeach; ?>
+        <?php if ($showAddCard): ?>
+          <li>
+            <a class="add-card" href="search.php?group=<?php echo (int) $carouselGroup['group_id']; ?>"><span class="add-card-plus" aria-hidden="true">+</span> Add more titles</a>
+          </li>
+        <?php endif; ?>
       </ol>
+      </div>
     </div>
   </div>
 </section>

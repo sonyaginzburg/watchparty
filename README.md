@@ -1,11 +1,12 @@
 ## Home page
 
-Logged in, the home page shows the top 5 queued titles of your group as cards, the first one on a
+Logged in, the home page shows the queued titles of your group as cards, the first one on a
 gold ticket too, ranked like the
 group page (score, then earliest added; the shared SQL is in `queue_rank.php`). The group is the
 one in your `last_group` cookie if you are a member of it, otherwise the group you joined most
 recently. Titles without a TMDB poster get a box with the title instead. In no group, or
-with an empty queue, you see a button for the next step instead.
+with an empty queue, you see a button for the next step instead. The Top picks box is as wide as its
+cards, up to 5; with more, the row scrolls sideways. With 1 or 2 titles there is an "Add more titles" card.
 
 Logged out, you see `home_visitor.php`: an example queue with votes you can try (jQuery only,
 nothing is saved) and a three-step slideshow (ResponsiveSlides) with a Pause button. It never touches the database.

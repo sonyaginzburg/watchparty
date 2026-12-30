@@ -103,7 +103,7 @@ test.describe('top picks for a member', () => {
     expect(groupOrder).toEqual(expected);
   });
 
-  test('a group with more than 5 queued titles shows only the top 5 (ties: earliest added first)', async ({ page }) => {
+  test('a group with more than 5 queued titles shows them all in ranked order (ties: earliest added first)', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
     const groupId = await createGroup(page, `Carousel Seven ${Date.now()}`);
     const t = Date.now();
@@ -119,8 +119,9 @@ test.describe('top picks for a member', () => {
 
     await page.goto('/index.php');
     expect(await cardTitles(page)).toEqual([
-      `Seven C ${t}`, `Seven B ${t}`, `Seven A ${t}`, `Seven E ${t}`, `Seven D ${t}`,
+      `Seven C ${t}`, `Seven B ${t}`, `Seven A ${t}`, `Seven E ${t}`, `Seven D ${t}`, `Seven G ${t}`, `Seven F ${t}`,
     ]);
+    await expect(page.locator('.picks-note')).toHaveText('7 titles, scroll sideways for more');
   });
 
   test('watched titles do not appear', async ({ page }) => {
@@ -180,6 +181,117 @@ test.describe('top picks for a member', () => {
     await expect(page.locator('.ticket-title')).toHaveText(name);
     await expect(page.locator('.demo-title')).toHaveText(name);
     await expect(page.locator('#sneaky')).toHaveCount(0);
+  });
+});
+
+test.describe('the Top picks box fits its cards', () => {
+  async function groupWith(page, count) {
+    await login(page, 'sam', 'popcorn42');
+    const t = Date.now();
+    const groupId = await createGroup(page, `Box ${count} ${t}`);
+    const names = Array.from({ length: count }, (_, i) => `Pick ${i + 1} ${t}`);
+    seedQueue(groupId, names.map((name, i) => ({ name, score: 0, addedAt: `2026-01-01 10:0${i}:00`, poster: '/pick.jpg' })));
+    await page.goto('/index.php');
+    await page.evaluate(() => document.fonts.ready);
+    return { groupId, names };
+  }
+  // Positions of the box, the full page column and every card (the "Add more titles" card too).
+  const measure = (page) => page.evaluate(() => {
+    const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, width: b.width }; };
+    const wrap = document.querySelector('.picks').parentElement;
+    const pad = parseFloat(getComputedStyle(wrap).paddingLeft);
+    const w = r(wrap);
+    const scroller = document.querySelector('.picks-scroll');
+    return {
+      box: r(document.querySelector('.picks')), page: { left: w.left + pad, right: w.right - pad },
+      cards: [...document.querySelectorAll('.demo-card, .add-card')].map(r),
+      hidden: scroller.scrollWidth - scroller.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  const near = (a, b) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1.5);
+
+  for (const count of [1, 2, 3, 4, 5]) {
+    test(`${count} title${count === 1 ? '' : 's'}: the box is as wide as its cards, and centered`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const { groupId, names } = await groupWith(page, count);
+      expect(await cardTitles(page)).toEqual(names);
+
+      const add = page.getByRole('link', { name: 'Add more titles', exact: true });
+      await expect(add).toHaveCount(count < 3 ? 1 : 0);
+      if (count < 3) {
+        await expect(add).toHaveAttribute('href', `search.php?group=${groupId}`);
+        await expect(page.locator('.demo-queue > li').last().locator('.add-card')).toHaveCount(1); // the next spot
+      }
+      const spots = count < 3 ? count + 1 : count;
+      const m = await measure(page);
+      expect(m.cards).toHaveLength(spots);
+      expect(m.hidden).toBeLessThanOrEqual(1);
+      expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(1);        // one row
+      const inside = 28; // the box's own padding
+      near(m.cards[0].left - m.box.left, inside);
+      near(m.box.right - m.cards[spots - 1].right, inside);
+      near(m.box.left - m.page.left, m.page.right - m.box.right);                  // centered
+      const fullCard = (m.page.right - m.page.left - 2 * inside - 4 * 16) / 5;     // the same card size every time
+      for (const c of m.cards) { near(c.width, fullCard); }
+
+      // Phone: stacked rows, nothing to scroll sideways.
+      await page.setViewportSize({ width: 375, height: 700 });
+      const p = await measure(page);
+      expect(p.hidden).toBeLessThanOrEqual(1);
+      expect(p.pageOverflow).toBeLessThanOrEqual(0);
+      expect(new Set(p.cards.map((c) => Math.round(c.top))).size).toBe(spots);
+      if (count < 3) { expect((await add.boundingBox()).height).toBeGreaterThanOrEqual(44); }
+    });
+  }
+
+  test('8 titles: 5 cards wide, the rest by scrolling, with the arrow keys or Tab', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { names } = await groupWith(page, 8);
+    expect(await cardTitles(page)).toEqual(names);
+    await expect(page.locator('.add-card')).toHaveCount(0);
+
+    const m = await measure(page);
+    near(m.box.left, m.page.left);
+    near(m.box.right, m.page.right);
+    near(m.cards[4].right, m.box.right - 28);          // the fifth card ends at the box's inner edge
+    expect(m.cards[5].left).toBeGreaterThan(m.cards[4].right);
+    expect(m.hidden).toBeGreaterThan(300);
+    expect(m.pageOverflow).toBeLessThanOrEqual(0);
+
+    const row = page.getByRole('group', { name: 'Top picks, scrolls sideways' });
+    const scrolled = () => row.evaluate((el) => el.scrollLeft);
+    await row.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(scrolled).toBeGreaterThan(0);
+
+    await row.evaluate((el) => { el.scrollLeft = 0; });
+    await row.focus();
+    for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); }
+    const last = page.locator('.demo-card').last();
+    await expect(last).toBeFocused();
+    await expect(last.locator('.demo-title')).toBeInViewport({ ratio: 1 });
+    expect(await scrolled()).toBeGreaterThan(300);
+    await row.evaluate((el) => { el.scrollLeft = el.scrollWidth; }); // at the very end there is room for its focus outline
+    const room = await last.evaluate((el) => el.closest('.picks-scroll').getBoundingClientRect().right - el.getBoundingClientRect().right);
+    expect(room).toBeGreaterThanOrEqual(6);
+  });
+
+  test('8 titles on a phone: a swipe row of upright cards, with the next card peeking in', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await groupWith(page, 8);
+    const m = await measure(page);
+    expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(1);
+    expect(m.cards[1].left).toBeLessThan(m.box.right);
+    expect(m.cards[1].right).toBeGreaterThan(m.box.right - 12); // cut off, so it is clear there is more
+    expect(m.hidden).toBeGreaterThan(600);
+    expect(m.pageOverflow).toBeLessThanOrEqual(0);
+  });
+
+  test('posters after the fifth wait until they are scrolled near', async ({ page }) => {
+    await groupWith(page, 8);
+    const lazy = await page.locator('img.demo-poster').evaluateAll((imgs) => imgs.map((i) => i.loading === 'lazy'));
+    expect(lazy).toEqual([false, false, false, false, false, true, true, true]);
   });
 });
 
@@ -264,7 +376,7 @@ test.describe('layout', () => {
       poster: n % 2 ? '/long-title-poster.jpg' : null,
     })));
 
-    for (const width of [1280, 768, 375, 320]) {
+    for (const width of [1280, 1024, 768, 641, 375, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/index.php');
       await page.evaluate(() => document.fonts.ready);

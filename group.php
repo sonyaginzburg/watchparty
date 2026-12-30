@@ -226,7 +226,7 @@ endif;
         <p><a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a></p>
       </div>
     <?php else: ?>
-      <div class="table-scroll">
+      <div class="table-scroll" id="queue-scroll">
         <table class="data-table">
           <thead>
             <tr>
@@ -359,6 +359,68 @@ endif;
     <p class="leave-group"><a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_leave=1">Leave group</a></p>
   </div>
 </section>
+<script>
+// Keeps your place. Every action here (vote, remove, mark watched...) ends with a
+// fresh copy of this page, which would open at the top. So just before leaving, note
+// the scroll position in sessionStorage (this browser tab only), and use it once when
+// the same group loads again. Without JavaScript the page simply opens at the top.
+(function () {
+  var KEY = 'groupScroll';
+  var groupId = <?php echo (int) $group['group_id']; ?>;
+  var table = document.getElementById('queue-scroll');   // scrolls sideways on phones; missing if the queue is empty
+
+  function save() {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ id: groupId, y: window.scrollY, x: table ? table.scrollLeft : 0 }));
+    } catch (err) { /* storage is turned off: the page opens at the top */ }
+  }
+
+  var saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(KEY));
+    sessionStorage.removeItem(KEY);
+  } catch (err) { /* same */ }
+
+  // Only when we really came from this page, not from a menu link later on.
+  var cameFromHere = document.referrer.split('?')[0] === location.href.split('?')[0];
+  if (saved && saved.id === groupId && cameFromHere) {
+    if (saved.y > 0) { pinMessage(); }
+    goBack();
+    // The text changes height a little when the site's fonts arrive, so do it once
+    // more then, unless the person has already started scrolling or typing.
+    var busy = false;
+    ['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(function (type) {
+      window.addEventListener(type, function () { busy = true; }, { once: true, passive: true });
+    });
+    if (document.fonts) {
+      document.fonts.ready.then(function () { if (!busy) { goBack(); } });
+    }
+  }
+
+  function goBack() {
+    window.scrollTo(0, saved.y);
+    if (table) { table.scrollLeft = saved.x; }
+  }
+
+  // The message ("Removed X...") is at the top of the page, out of sight when you are
+  // scrolled down. Pin it to the top of the window, with a Close button.
+  function pinMessage() {
+    var message = document.querySelector('.flash-area');
+    if (!message) { return; }
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'flash-close';   // style.css draws the x
+    close.setAttribute('aria-label', 'Close message');
+    close.addEventListener('click', function () { message.remove(); });
+    message.querySelector('.notice').appendChild(close);
+    message.classList.add('flash-pinned');
+    document.body.appendChild(message);   // out of the page's flow, so it doesn't push the list down
+  }
+
+  document.querySelectorAll('main form').forEach(function (form) { form.addEventListener('submit', save); });
+  document.querySelectorAll('main a[href^="group.php?"]').forEach(function (link) { link.addEventListener('click', save); });
+})();
+</script>
 <?php if ($isOwner): ?>
 <script>
 // Copy button for the join code (owner only). Progressive enhancement: the

@@ -1969,3 +1969,147 @@ main:has(.page .narrow) .flash-area {
 .m-home .demo-votes .vote-btn:focus-visible {
   outline-color: var(--ink);
 }
+
+/* ---------- Logged-in home page: the Top picks box fits its cards (index.php) ---------- */
+/* --cards (set in index.php) is how many cards wide the box is, 5 at most. */
+.picks-note {
+  color: #C9CCE0;
+  margin: -.75rem 0 1rem;
+}
+
+/* The padding leaves room for the focus outline, which scrolling would cut off. */
+.picks-scroll {
+  overflow-x: auto;
+  margin: -8px;
+  padding: 8px;
+  scrollbar-color: #9BA0C4 #2A2E52;
+}
+
+/* The same room after the last card, which a scrolling row would leave out. */
+.picks-many li:last-child {
+  position: relative;
+}
+
+.picks-many li:last-child::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -8px;
+  width: 8px;
+  height: 1px;
+}
+
+.add-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  height: 100%;
+  min-height: 72px;
+  padding: .95rem;
+  border: 2px dashed #9BA0C4;
+  border-radius: 14px;
+  color: #fff;
+  font: 700 1.1rem/1.25 var(--font-display);
+  text-align: center;
+  text-decoration: none;
+}
+
+.add-card:hover {
+  border-color: var(--butter);
+  color: var(--butter);
+}
+
+.add-card-plus {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* One row of equal cards: a fifth of the full box each, but never under 10.5rem.
+   3.5rem is the box's own left and right padding, 1rem the gap between cards. */
+@media (min-width: 641px) {
+  .picks {
+    width: min(100%, calc(var(--cards) * max(10.5rem, (100% - 3.5rem - 4rem) / 5) + (var(--cards) - 1) * 1rem + 3.5rem));
+    margin: 0 auto;
+  }
+
+  .m-home .picks .demo-queue {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max(10.5rem, calc((100% - (var(--cards) - 1) * 1rem) / var(--cards)));
+  }
+
+  .add-card {
+    flex-direction: column;
+  }
+}
+
+/* Phones: up to 5 titles are stacked rows. More than 5 are upright cards to swipe. */
+@media (max-width: 640px) {
+  .picks-many .demo-queue {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 10.5rem;
+  }
+
+  .picks-many .demo-card {
+    display: flex;
+    padding: .8rem;
+  }
+
+  .picks-many .demo-card .demo-rank {
+    margin-bottom: .5rem;
+  }
+
+  .picks-many .demo-title {
+    margin-top: .7rem;
+  }
+
+  .m-home .picks-many .demo-poster.no-poster {
+    align-self: auto;
+    padding: .6rem;
+    font-size: 1.05rem;
+  }
+}
+
+/* ---------- group.php: the message stays in sight when the page keeps its scroll position ---------- */
+.flash-pinned {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding-top: .75rem;
+  pointer-events: none;            /* only the message itself blocks clicks, not the space beside it */
+}
+
+.flash-pinned .notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .4rem .5rem .4rem 1.2rem;
+  box-shadow: 0 6px 20px rgba(24, 27, 51, .25);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.flash-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: 400 1.75rem/1 var(--font-body);
+  cursor: pointer;
+}
+
+.flash-close::before {
+  content: "\00d7";
+}
+
+.flash-close:hover {
+  background: rgba(24, 27, 51, .1);
+}
