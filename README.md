@@ -79,6 +79,10 @@ codes. Any other group can get a 6-character code from its owner's **New join co
 Import). It is safe to run again. It creates the `login_attempts` table (if missing). Logging in
 does not work until this table exists.
 
+**Demo posters:** run `database/upgrade_demo_posters.sql` once (phpMyAdmin, SQL tab or Import) to
+give the three demo titles their TMDB ids and posters. It is safe to run again: it only fills in
+titles that have no TMDB id. A title you already added from TMDB yourself is skipped.
+
 ## Demo data
 
 `sample_data.sql` creates three members (maya / watchparty123, jordan / movienight,

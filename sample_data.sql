@@ -27,11 +27,12 @@ INSERT INTO group_members (group_id, user_id, role) VALUES
 (1, 1, 'owner'), (1, 2, 'member'), (1, 3, 'member'),
 (2, 2, 'owner'), (2, 3, 'member');
 
--- Sample catalog titles (typed-in style: no TMDB id yet).
-INSERT INTO titles (title_id, tmdb_id, media_type, name, release_year, overview, poster_path, genre_id) VALUES
-(1, NULL, 'movie', 'Parasite', 2019, 'A poor family schemes its way into the lives of a wealthy household.', NULL, 10),
-(2, NULL, 'movie', 'Everything Everywhere All at Once', 2022, 'A laundromat owner is pulled into a chaotic multiverse adventure.', NULL, 9),
-(3, NULL, 'show',  'Severance', 2022, 'Office workers have their work and home memories surgically separated.', NULL, 10);
+-- Sample catalog titles. The TMDB ids and poster paths were looked up on the date in
+-- tmdb_synced_at. Keep that date real: tmdb_refresh_stale.php uses it to know when to refresh.
+INSERT INTO titles (title_id, tmdb_id, media_type, name, release_year, overview, poster_path, tmdb_synced_at, genre_id) VALUES
+(1, 496243, 'movie', 'Parasite', 2019, 'A poor family schemes its way into the lives of a wealthy household.', '/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg', '2026-12-29 19:46:48', 10),
+(2, 545611, 'movie', 'Everything Everywhere All at Once', 2022, 'A laundromat owner is pulled into a chaotic multiverse adventure.', '/u68AjlvlutfEIcpmbYpKcdi09ut.jpg', '2026-12-29 19:46:48', 9),
+(3, 95396, 'show',  'Severance', 2022, 'Office workers have their work and home memories surgically separated.', '/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg', '2026-12-29 19:46:48', 10);
 
 INSERT INTO title_services (title_id, service_id) VALUES
 (1, 2), (1, 3), (2, 5), (3, 6);

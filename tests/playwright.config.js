@@ -11,6 +11,8 @@ module.exports = defineConfig({
   reporter: [['html', { open: 'never' }]],
   use: {
     baseURL: 'http://127.0.0.1:8081',
+    // Posters are hotlinked from TMDB. The test browser can never reach that server.
+    launchOptions: { args: ['--host-resolver-rules=MAP image.tmdb.org ~NOTFOUND'] },
   },
   globalSetup: require.resolve('./global-setup.js'),
   webServer: [
