@@ -325,6 +325,72 @@ test.describe('the menu with the keyboard', () => {
   });
 });
 
+test.describe('phone: keys pressed while a list is still sliding', () => {
+  // Opens the phone menu and its Groups list, and waits until nothing moves.
+  async function openList(page) {
+    await page.setViewportSize(PHONE);
+    await memberOf(page, ['Pocket Cinema']);
+    await page.getByRole('button', { name: 'Main Menu' }).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Groups menu' }).focus();
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await expect(page.locator('.menu-groups')).toBeVisible();
+  }
+  const settled = (page) => page.waitForFunction(() => !jQuery('#navigation, #navigation ul').is(':animated'));
+  // Presses a key twice in the same instant, so the second always lands during the slide.
+  // Returns whether the list really was sliding by then.
+  const pressTwice = (page, key) => page.evaluate((k) => {
+    const press = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    press();
+    const sliding = jQuery('.menu-groups').is(':animated');
+    press();
+    return sliding;
+  }, key);
+
+  test('Escape twice closes the list and then the menu', async ({ page }) => {
+    await openList(page);
+    expect(await pressTwice(page, 'Escape')).toBe(true);
+    await settled(page);
+    const button = page.getByRole('button', { name: 'Main Menu' });
+    await expect(page.locator('#navigation')).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+
+    // The list was closed too, and one press still opens each of them.
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await expect(page.locator('#navigation')).toBeVisible();
+    await expect(page.locator('.menu-groups')).toBeHidden();
+    await page.getByRole('button', { name: 'Groups menu' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.menu-groups')).toBeVisible();
+  });
+
+  test('Enter twice closes the list and opens it again', async ({ page }) => {
+    await openList(page);
+    expect(await pressTwice(page, 'Enter')).toBe(true);
+    await settled(page);
+    await expect(page.locator('.menu-groups')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Groups menu' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('holding a key down counts as one press', async ({ page }) => {
+    await openList(page);
+    const hold = async (key) => {
+      for (let i = 0; i < 6; i++) { await page.keyboard.down(key); } // the 2nd and later are repeats
+      await page.keyboard.up(key);
+      await settled(page);
+    };
+    await hold('Escape'); // only the list, not the menu
+    await expect(page.locator('.menu-groups')).toBeHidden();
+    await expect(page.locator('#navigation')).toBeVisible();
+    await hold('Enter');
+    await expect(page.locator('.menu-groups')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Groups menu' })).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
 test('phone: tap Groups, then "Join or create a group": the forms are in sight and the menu is closed', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await memberOf(page, ['One', 'Two', 'Three', 'Four']);

@@ -31,10 +31,20 @@
     function isPhone() { return $menu.hasClass('collapsed'); }
     function say($el, open) { $el.attr('aria-expanded', open ? 'true' : 'false'); }
 
+    // Is this arrow's list open? Normally, that is whether it is on screen. But a list takes
+    // 0.4 seconds to slide shut and is on screen all that time, so while it slides on a phone,
+    // go by what it was last told to do. (On a computer hovering opens lists too, without
+    // changing aria-expanded, so there it is always what is on screen.)
+    function isOpen($arrow) {
+      var $list = $arrow.siblings('ul');
+      if (isPhone() && $list.is(':animated')) { return $arrow.attr('aria-expanded') === 'true'; }
+      return $list.is(':visible');
+    }
+
     // slimmenu's own click handler does the opening and closing. It goes by the class
     // "expanded", so set that to what is really on screen first.
     function setOpen($arrow, open) {
-      if ($arrow.siblings('ul').is(':visible') === open) { return; }
+      if (isOpen($arrow) === open) { return; }
       $arrow.toggleClass('expanded', !open).trigger('click');
     }
 
@@ -51,13 +61,14 @@
     $button.add($arrows).on('keydown', function (event) {
       if (event.key !== 'Enter' && event.key !== ' ') { return; }
       event.preventDefault();   // Space would scroll the page
-      if (this === $button[0]) { $button.trigger('click'); } else { setOpen($(this), !$(this).siblings('ul').is(':visible')); }
+      if (event.originalEvent && event.originalEvent.repeat) { return; }   // holding the key down is one press
+      if (this === $button[0]) { $button.trigger('click'); } else { setOpen($(this), !isOpen($(this))); }
     });
 
     $('.site-nav').on('keydown', function (event) {
-      if (event.key !== 'Escape') { return; }
+      if (event.key !== 'Escape' || (event.originalEvent && event.originalEvent.repeat)) { return; }
       var $arrow = $(event.target).closest('.has-submenu').children('.sub-toggle');
-      if ($arrow.siblings('ul').is(':visible')) {
+      if (isOpen($arrow)) {
         setOpen($arrow, false);
         $arrow.trigger('focus');
       } else if (isPhone() && $button.attr('aria-expanded') === 'true') {
