@@ -47,7 +47,7 @@ test.describe('queue ranking (group 1, read-only)', () => {
       expect(await voteCounts(row)).toBe(`${ups}/${downs}`);
       await expect(row).toContainText(`${ups} up, ${downs} down`); // for screen readers
     }
-    await expect(page.locator('#queue-scroll th')).toHaveText(['Rank', 'Title', 'Genre', 'Streaming on', 'Why watch it', 'Added by', 'Votes', 'Owner actions']);
+    await expect(page.locator('#queue-scroll th')).toHaveText(['Rank', 'Title', 'Genre', 'Streaming on', 'Why watch it', 'Added by', 'Votes', 'Actions']);
   });
 
   test('every queued title has thumbs up / down buttons with accessible names and tooltips', async ({ page }) => {

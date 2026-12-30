@@ -1,4 +1,7 @@
 <?php
+// Actions any member of a group can take: mark a title watched, remove a title,
+// make a new join code. (The file is named after the owner, who used to be the
+// only one allowed to.)
 require 'auth.php';
 require 'db.php';
 require 'join_code.php';
@@ -23,6 +26,12 @@ function rejectAction($message) {
     exit($message);
 }
 
+function isGroupMember($pdo, $groupId, $userId) {
+    $stmt = $pdo->prepare('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?');
+    $stmt->execute([$groupId, $userId]);
+    return (bool) $stmt->fetchColumn();
+}
+
 $action = $_POST['action'] ?? '';
 
 if ($action === 'watch' || $action === 'remove') {
@@ -31,42 +40,56 @@ if ($action === 'watch' || $action === 'remove') {
         rejectAction('Forbidden: invalid target.');
     }
 
-    // Must be the OWNER of the group that owns this row, not just a member.
-    // Removing additionally requires the row to still be queued - a watched
-    // entry can never be removed, so that case gets the same 403.
-    $sql = "SELECT gt.group_id, t.name AS title_name
-              FROM group_titles gt
-              JOIN titles t ON t.title_id = gt.title_id
-              JOIN group_members gm ON gm.group_id = gt.group_id
-             WHERE gt.group_title_id = ? AND gm.user_id = ? AND gm.role = 'owner'";
-    if ($action === 'remove') {
-        $sql .= " AND gt.status = 'queued'";
-    }
-    $owns = $pdo->prepare($sql);
-    $owns->execute([$groupTitleId, $currentUserId]);
-    $row = $owns->fetch();
+    try {
+        $pdo->beginTransaction();
 
-    if (!$row) {
-        rejectAction("Forbidden: you're not the owner of that group.");
-    }
+        // I must be a member of the group this title belongs to, and it must still
+        // be queued. FOR UPDATE locks the row until commit, so two people acting on
+        // the same title at the same moment take turns, and the second finds it gone.
+        $find = $pdo->prepare(
+            "SELECT gt.group_id, t.name AS title_name
+               FROM group_titles gt
+               JOIN titles t ON t.title_id = gt.title_id
+               JOIN group_members gm ON gm.group_id = gt.group_id
+              WHERE gt.group_title_id = ? AND gm.user_id = ? AND gt.status = 'queued'
+              FOR UPDATE"
+        );
+        $find->execute([$groupTitleId, $currentUserId]);
+        $row = $find->fetch();
 
-    $groupId = (int) $row['group_id'];
-
-    if ($action === 'watch') {
-        // The status='queued' guard makes a repeat click harmless: the
-        // second UPDATE matches nothing, so watched_at keeps its original value.
-        $pdo->prepare(
-            "UPDATE group_titles SET status = 'watched', watched_at = NOW()
-              WHERE group_title_id = ? AND status = 'queued'"
-        )->execute([$groupTitleId]);
-        flash('Marked ' . $row['title_name'] . ' as watched.');
-        header('Location: group.php?id=' . $groupId);
+        if ($row && $action === 'watch') {
+            $pdo->prepare("UPDATE group_titles SET status = 'watched', watched_at = NOW() WHERE group_title_id = ?")
+                ->execute([$groupTitleId]);
+        } elseif ($row) {
+            // remove - votes cascade via the FK; the titles catalog row is untouched.
+            $pdo->prepare('DELETE FROM group_titles WHERE group_title_id = ?')->execute([$groupTitleId]);
+        }
+        $pdo->commit();
+    } catch (PDOException $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('owner_action.php: ' . $ex->getMessage());
+        flash("Sorry, that couldn't be saved. Please try again.", 'warn');
+        header('Location: groups.php');
         exit;
     }
 
-    // remove - votes cascade via the FK; the titles catalog row is untouched.
-    $pdo->prepare('DELETE FROM group_titles WHERE group_title_id = ?')->execute([$groupTitleId]);
-    flash('Removed ' . $row['title_name'] . ' from the queue.');
+    if ($row) {
+        $groupId = (int) $row['group_id'];
+        flash($action === 'watch'
+            ? 'Marked ' . $row['title_name'] . ' as watched.'
+            : 'Removed ' . $row['title_name'] . ' from the queue.');
+    } else {
+        // Usually another member got there first. Same as vote.php: go back to the
+        // group named in the form, but only if I'm a member of it. A bad id and a
+        // title in someone else's group get the same answer, so it gives nothing away.
+        $groupId = (int) filter_var($_POST['group_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!isGroupMember($pdo, $groupId, $currentUserId)) {
+            rejectAction("Forbidden: you can't do that.");
+        }
+        flash('That title was already removed or marked watched.', 'warn');
+    }
     header('Location: group.php?id=' . $groupId);
     exit;
 }
@@ -77,16 +100,12 @@ if ($action === 'new_code') {
         rejectAction('Forbidden: invalid target.');
     }
 
-    $owns = $pdo->prepare(
-        "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ? AND role = 'owner'"
-    );
-    $owns->execute([$groupId, $currentUserId]);
-    if (!$owns->fetchColumn()) {
-        rejectAction("Forbidden: you're not the owner of that group.");
+    if (!isGroupMember($pdo, $groupId, $currentUserId)) {
+        rejectAction("Forbidden: you're not a member of that group.");
     }
 
     // Collisions are very unlikely (31^6, about 887 million possible codes), but
-    // retry a few times on a duplicate-key error rather than failing the owner.
+    // retry a few times on a duplicate-key error rather than failing the person.
     for ($attempt = 0; $attempt < 5; $attempt++) {
         $newCode = generateJoinCode();
         try {

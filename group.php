@@ -16,7 +16,7 @@ if (empty($_SESSION['csrf'])) {
 // Confirms the group exists AND I belong to it in one query, so a made-up
 // id and a real group I'm not in get the exact same response.
 $stmt = $pdo->prepare(
-    'SELECT g.group_id, g.name, g.join_code, gm.role
+    'SELECT g.group_id, g.name, g.join_code
        FROM watch_groups g
        JOIN group_members gm ON gm.group_id = g.group_id
       WHERE g.group_id = ? AND gm.user_id = ?'
@@ -31,8 +31,6 @@ if (!$group) {
     header('Location: groups.php');
     exit;
 }
-
-$isOwner = ($group['role'] === 'owner');
 
 // Remember this as a convenience only - every future read of this cookie
 // re-checks membership on the server, never trusts it alone. Set now,
@@ -89,35 +87,33 @@ $watchedStmt = $pdo->prepare(
 $watchedStmt->execute([$currentUserId, $groupId]);
 $watched = $watchedStmt->fetchAll();
 
-// Everyone in the group: owner first, then whoever joined earliest (user_id
-// breaks a tie). Only what the list shows is selected - never emails. This
-// runs after the membership check above, so non-members never get this far.
+// Everyone in the group, whoever joined earliest first (user_id breaks a tie).
+// Only what the list shows is selected - never emails. This runs after the
+// membership check above, so non-members never get this far.
 $membersStmt = $pdo->prepare(
-    "SELECT u.user_id, u.username, gm.role, gm.joined_at
+    "SELECT u.user_id, u.username, gm.joined_at
        FROM group_members gm
        JOIN users u ON u.user_id = gm.user_id
       WHERE gm.group_id = ?
-      ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC, gm.user_id ASC"
+      ORDER BY gm.joined_at ASC, gm.user_id ASC"
 );
 $membersStmt->execute([$groupId]);
 $members = $membersStmt->fetchAll();
 $memberCount = count($members);
 
-// Owner-only inline confirmations, both GET-driven (no data change) and
-// both ignored silently (no error) for anyone/anything that doesn't qualify.
+// Inline confirmations, both GET-driven (no data change). An id that isn't in
+// this queue (any more) is ignored silently.
 $confirmRemoveId = null;
-if ($isOwner) {
-    $requestedRemoveId = filter_input(INPUT_GET, 'confirm_remove', FILTER_VALIDATE_INT);
-    if ($requestedRemoveId !== false && $requestedRemoveId !== null) {
-        foreach ($queue as $row) {
-            if ((int) $row['group_title_id'] === $requestedRemoveId) {
-                $confirmRemoveId = $requestedRemoveId;
-                break;
-            }
+$requestedRemoveId = filter_input(INPUT_GET, 'confirm_remove', FILTER_VALIDATE_INT);
+if ($requestedRemoveId !== false && $requestedRemoveId !== null) {
+    foreach ($queue as $row) {
+        if ((int) $row['group_title_id'] === $requestedRemoveId) {
+            $confirmRemoveId = $requestedRemoveId;
+            break;
         }
     }
 }
-$confirmNewCode = $isOwner && isset($_GET['confirm_newcode']);
+$confirmNewCode = isset($_GET['confirm_newcode']);
 
 // owner_action.php's notices (watched, removed, new code) arrive as a
 // one-time flash, which header.php shows above the page.
@@ -129,9 +125,6 @@ include 'header.php';
 // leave_group.php does the work and checks everything again.
 if (isset($_GET['confirm_leave'])):
     $onlyMember = ($memberCount === 1);
-    // $members is owner first, then earliest joined, so when I'm the owner
-    // the second person is the one who takes over.
-    $nextOwner = ($isOwner && !$onlyMember) ? $members[1]['username'] : null;
 ?>
 <section class="page">
   <div class="wrap narrow leave-confirm">
@@ -142,16 +135,11 @@ if (isset($_GET['confirm_leave'])):
         <p>Its queue, watched history and votes will be gone, and its join code will stop working. This can't be undone.</p>
       </div>
     <?php else: ?>
-      <?php if ($nextOwner !== null): ?>
-        <div class="notice notice-warn">
-          <p><strong><?php echo e($nextOwner); ?></strong> will become the owner, as the member who has been in the group longest.</p>
-        </div>
-      <?php endif; ?>
       <ul>
         <li>You will no longer see this group or its list.</li>
         <li>Your votes on queued titles will be removed. Votes on watched titles stay.</li>
         <li>Titles you added stay on the group's list.</li>
-        <li>You can rejoin later with the join code<?php echo $isOwner ? ', as a regular member' : ''; ?>, if the group isn't full.</li>
+        <li>You can rejoin later with the join code, if the group isn't full.</li>
       </ul>
     <?php endif; ?>
     <div class="actions">
@@ -179,32 +167,28 @@ endif;
     <div class="group-header">
       <h1><?php echo e($group['name']); ?></h1>
       <span class="join-code">Join code: <code id="join-code-value"><?php echo e($group['join_code']); ?></code></span>
-      <?php if ($isOwner): ?>
-        <?php /* Hidden until the script below runs, so it never shows without JavaScript. */ ?>
-        <button type="button" class="btn btn-small btn-ghost copy-code" id="copy-code" hidden
-                aria-label="Copy join code" title="Copy join code">Copy</button>
-        <span class="copy-status" id="copy-status" aria-live="polite"></span>
-      <?php endif; ?>
+      <?php /* Hidden until the script below runs, so it never shows without JavaScript. */ ?>
+      <button type="button" class="btn btn-small btn-ghost copy-code" id="copy-code" hidden
+              aria-label="Copy join code" title="Copy join code">Copy</button>
+      <span class="copy-status" id="copy-status" aria-live="polite"></span>
       <a class="member-count" href="#members"><?php echo $memberCount . ($memberCount === 1 ? ' member' : ' members'); ?></a>
 
       <?php /* The main action on this page: full-size button, first in line. */ ?>
       <a class="btn btn-add-title" href="search.php?group=<?php echo (int) $group['group_id']; ?>">Add a title</a>
 
-      <?php if ($isOwner): ?>
-        <?php if ($confirmNewCode): ?>
-          <span class="actions">
-            <span>Replace the join code? The old one stops working immediately.</span>
-            <form action="owner_action.php" method="post">
-              <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-              <input type="hidden" name="action" value="new_code">
-              <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
-              <button type="submit" class="btn btn-small">Yes, generate new code</button>
-            </form>
-            <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
-          </span>
-        <?php else: ?>
-          <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&confirm_newcode=1">New join code</a>
-        <?php endif; ?>
+      <?php if ($confirmNewCode): ?>
+        <span class="actions">
+          <span>Replace the join code? The old one stops working immediately.</span>
+          <form action="owner_action.php" method="post">
+            <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+            <input type="hidden" name="action" value="new_code">
+            <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+            <button type="submit" class="btn btn-small">Yes, generate new code</button>
+          </form>
+          <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
+        </span>
+      <?php else: ?>
+        <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&confirm_newcode=1">New join code</a>
       <?php endif; ?>
     </div>
 
@@ -226,7 +210,7 @@ endif;
               <th>Why watch it</th>
               <th>Added by</th>
               <th>Votes</th>
-              <?php if ($isOwner): ?><th>Owner actions</th><?php endif; ?>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -262,32 +246,32 @@ endif;
                       aria-label="Clear my vote for <?php echo e($row['title_name']); ?>">Clear</button>
                   </form>
                 </td>
-                <?php if ($isOwner): ?>
-                  <td>
-                    <?php if ($confirmRemoveId === (int) $row['group_title_id']): ?>
-                      <span class="actions">
-                        <span>Remove this title?</span>
-                        <form action="owner_action.php" method="post">
-                          <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-                          <input type="hidden" name="action" value="remove">
-                          <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
-                          <button type="submit" class="btn btn-small">Yes, remove</button>
-                        </form>
-                        <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
-                      </span>
-                    <?php else: ?>
-                      <span class="actions">
-                        <form action="owner_action.php" method="post">
-                          <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
-                          <input type="hidden" name="action" value="watch">
-                          <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
-                          <button type="submit" class="btn btn-small btn-ghost">Mark watched</button>
-                        </form>
-                        <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&confirm_remove=<?php echo (int) $row['group_title_id']; ?>">Remove</a>
-                      </span>
-                    <?php endif; ?>
-                  </td>
-                <?php endif; ?>
+                <td>
+                  <?php if ($confirmRemoveId === (int) $row['group_title_id']): ?>
+                    <span class="actions">
+                      <span>Remove this title?</span>
+                      <form action="owner_action.php" method="post">
+                        <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+                        <input type="hidden" name="action" value="remove">
+                        <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+                        <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
+                        <button type="submit" class="btn btn-small">Yes, remove</button>
+                      </form>
+                      <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>">Cancel</a>
+                    </span>
+                  <?php else: ?>
+                    <span class="actions">
+                      <form action="owner_action.php" method="post">
+                        <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
+                        <input type="hidden" name="action" value="watch">
+                        <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
+                        <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
+                        <button type="submit" class="btn btn-small btn-ghost">Mark watched</button>
+                      </form>
+                      <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&confirm_remove=<?php echo (int) $row['group_title_id']; ?>">Remove</a>
+                    </span>
+                  <?php endif; ?>
+                </td>
               </tr>
             <?php endforeach; ?>
           </tbody>
@@ -297,7 +281,7 @@ endif;
 
     <h2>Watched</h2>
     <?php if (!$watched): ?>
-      <p class="empty-state">Nothing watched yet. When the owner marks a title as watched, it moves here.</p>
+      <p class="empty-state">Nothing watched yet. When someone marks a title as watched, it moves here.</p>
     <?php else: ?>
       <div class="table-scroll">
         <table class="data-table">
@@ -333,7 +317,6 @@ endif;
       <?php foreach ($members as $member): ?>
         <li>
           <strong class="member-name"><?php echo e($member['username']); ?></strong>
-          <?php if ($member['role'] === 'owner'): ?><span class="badge">Owner</span><?php endif; ?>
           <?php if ((int) $member['user_id'] === $currentUserId): ?><span class="badge badge-watched">You</span><?php endif; ?>
           <span class="member-joined">Joined <?php echo e(date('M j, Y', strtotime($member['joined_at']))); ?></span>
         </li>
@@ -404,9 +387,8 @@ endif;
   document.querySelectorAll('main a[href^="group.php?"]').forEach(function (link) { link.addEventListener('click', save); });
 })();
 </script>
-<?php if ($isOwner): ?>
 <script>
-// Copy button for the join code (owner only). Progressive enhancement: the
+// Copy button for the join code. Progressive enhancement: the
 // button starts hidden and only this script shows it. It uses the Clipboard
 // API; if that is missing or refused (e.g. a plain-http site), it selects the
 // code so the person can press Ctrl+C. The status text is in an aria-live
@@ -444,5 +426,4 @@ endif;
   });
 })();
 </script>
-<?php endif; ?>
 <?php include 'footer.php'; ?>

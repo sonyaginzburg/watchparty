@@ -25,6 +25,7 @@ CREATE TABLE users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. watch_groups (user-entered). Named watch_groups because GROUPS is reserved in MySQL 8.
+--    owner_id is who created the group. The site no longer reads it: all members are equal.
 CREATE TABLE watch_groups (
   group_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name       VARCHAR(60)  NOT NULL,
@@ -37,7 +38,8 @@ CREATE TABLE watch_groups (
     REFERENCES users (user_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. group_members: links users and groups (many-to-many). `role` is the role WITHIN the group.
+-- 3. group_members: links users and groups (many-to-many). `role` is no longer used
+--    (all members are equal): new rows keep the default, and old 'owner' values mean nothing.
 CREATE TABLE group_members (
   group_id  INT UNSIGNED NOT NULL,
   user_id   INT UNSIGNED NOT NULL,

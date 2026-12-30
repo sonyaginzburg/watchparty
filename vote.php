@@ -38,8 +38,8 @@ try {
 
     // The one security-critical check: this group_title must belong to a group
     // I'm actually a member of, AND still be queued (a watched title is frozen -
-    // its votes are final). FOR UPDATE locks the row until commit, so the owner
-    // can't remove it or mark it watched between this check and saving the vote.
+    // its votes are final). FOR UPDATE locks the row until commit, so nobody
+    // can remove it or mark it watched between this check and saving the vote.
     $membership = $pdo->prepare(
         "SELECT gt.group_id
            FROM group_titles gt

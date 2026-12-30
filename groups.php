@@ -37,6 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $pdo->beginTransaction();
 
+                    // owner_id can't be empty, so it stores who created the group. Nothing
+                    // reads it: every member can do the same things.
                     $insertGroup = $pdo->prepare(
                         'INSERT INTO watch_groups (name, join_code, owner_id) VALUES (?, ?, ?)'
                     );
@@ -44,9 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $newGroupId = (int) $pdo->lastInsertId();
 
                     $insertMember = $pdo->prepare(
-                        'INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, ?)'
+                        'INSERT INTO group_members (group_id, user_id) VALUES (?, ?)'
                     );
-                    $insertMember->execute([$newGroupId, $currentUserId, 'owner']);
+                    $insertMember->execute([$newGroupId, $currentUserId]);
 
                     $pdo->commit();
                 } catch (PDOException $ex) {
@@ -139,8 +141,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $errors[] = 'This group is full. A group can have at most ' . MAX_GROUP_MEMBERS . ' members.';
                     } else {
                         $pdo->prepare(
-                            'INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, ?)'
-                        )->execute([$groupId, $currentUserId, 'member']);
+                            'INSERT INTO group_members (group_id, user_id) VALUES (?, ?)'
+                        )->execute([$groupId, $currentUserId]);
                     }
                     $pdo->commit();
                 } catch (PDOException $ex) {
@@ -164,9 +166,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// The groups I belong to, with my role in each.
+// The groups I belong to.
 $stmt = $pdo->prepare(
-    'SELECT g.group_id, g.name, g.join_code, gm.role
+    'SELECT g.group_id, g.name, g.join_code
        FROM watch_groups g
        JOIN group_members gm ON gm.group_id = g.group_id
       WHERE gm.user_id = ?
@@ -223,7 +225,6 @@ include 'header.php';
           <thead>
             <tr>
               <th>Group</th>
-              <th>Your role</th>
               <th>Join code</th>
               <th>Queue</th>
             </tr>
@@ -232,11 +233,6 @@ include 'header.php';
             <?php foreach ($myGroups as $group): ?>
               <tr>
                 <td><strong><?php echo e($group['name']); ?></strong></td>
-                <td>
-                  <span class="badge <?php echo ($group['role'] === 'member') ? 'badge-watched' : ''; ?>">
-                    <?php echo e(ucfirst($group['role'])); ?>
-                  </span>
-                </td>
                 <td><?php echo e($group['join_code']); ?></td>
                 <td><a href="group.php?id=<?php echo (int) $group['group_id']; ?>">Open</a></td>
               </tr>

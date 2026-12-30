@@ -22,17 +22,15 @@ function row(page, username) {
   });
 }
 
-test('members see usernames, the Owner badge, their own You marker, joined dates and the count', async ({ page }) => {
+test('members see usernames, their own You marker, joined dates and the count', async ({ page }) => {
   for (const [me, password] of [['maya', 'watchparty123'], ['jordan', 'movienight']]) {
     await login(page, me, password);
-    await page.goto('/group.php?id=1'); // Friday Movie Night: maya owns it, jordan and sam are members
+    await page.goto('/group.php?id=1'); // Friday Movie Night
 
     expect(await names(page)).toEqual(['maya', 'jordan', 'sam']); // same joined time: user_id decides
     await expect(page.locator('.member-count')).toHaveText('3 members');
 
-    await expect(page.locator('.member-list .badge', { hasText: 'Owner' })).toHaveCount(1);
-    await expect(row(page, 'maya')).toContainText('Owner');
-    await expect(page.locator('.member-list .badge', { hasText: 'You' })).toHaveCount(1);
+    await expect(page.locator('.member-list .badge')).toHaveText(['You']); // the only badge
     await expect(row(page, me)).toContainText('You');
 
     for (const text of await page.locator('.member-joined').allInnerTexts()) {
@@ -54,7 +52,7 @@ test('no email address or password hash anywhere in the page', async ({ page }) 
   }
 });
 
-test('owner comes first, then earliest joined, with the date from the database', async ({ page }) => {
+test('earliest joined comes first, whoever created the group, with the date from the database', async ({ page }) => {
   await login(page, 'sam', 'popcorn42');
   const groupId = await createGroup(page, `Members Order ${Date.now()}`);
   const code = await createdJoinCode(page);
@@ -63,12 +61,12 @@ test('owner comes first, then earliest joined, with the date from the database',
 
   await join(page, 'maya', 'watchparty123', code);
   await join(page, 'jordan', 'movienight', code);
-  // jordan (2) joined before maya (1), and both before the owner, sam (3).
+  // jordan (2) joined before maya (1), and both before sam (3), who created it.
   execTestDb(`UPDATE group_members SET joined_at = '2025-03-05 12:00:00' WHERE group_id = ${groupId} AND user_id = 2;
               UPDATE group_members SET joined_at = '2025-04-06 12:00:00' WHERE group_id = ${groupId} AND user_id = 1;`);
 
   await page.goto(`/group.php?id=${groupId}`);
-  expect(await names(page)).toEqual(['sam', 'jordan', 'maya']);
+  expect(await names(page)).toEqual(['jordan', 'maya', 'sam']);
   await expect(page.locator('.member-count')).toHaveText('3 members');
   await expect(row(page, 'jordan').locator('.member-joined')).toHaveText('Joined Mar 5, 2025');
 });

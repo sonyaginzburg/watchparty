@@ -1266,7 +1266,7 @@ p {
 }
 
 /* group.php: room between the header (whose buttons can wrap onto a second
-   line, e.g. the owner's "New join code") and the Queue heading. */
+   line, e.g. "New join code") and the Queue heading. */
 .group-header {
   margin-bottom: 2rem;
 }
@@ -1295,7 +1295,7 @@ main:has(.page .narrow) .flash-area {
   max-width: 34rem;
 }
 
-/* ---------- group.php: join code Copy button (owner only, needs JavaScript) ---------- */
+/* ---------- group.php: join code Copy button (needs JavaScript) ---------- */
 .group-header .join-code code {
   font: inherit;
   letter-spacing: .08em;

@@ -31,15 +31,14 @@ Groups of friends often struggle to pick something to watch. WatchParty gives a 
 | Role | Can do |
 |---|---|
 | Visitor (not logged in) | See the visitor home page (example queue to try, three-step slideshow), register, log in, use Contact Us |
-| Member (logged in) | Everything below for groups they belong to: view list, add titles, vote, switch groups |
-| Group owner (a member) | Everything a member can do, plus mark titles watched, remove titles, regenerate join code |
+| Member (logged in) | Everything below for groups they belong to: view list, add titles, vote, mark titles watched, remove titles, make a new join code, switch groups |
 
-There is no site-wide admin role. "Owner" is per group.
+All members of a group are equal, including whoever created it. There is no site-wide admin role.
 
 ## 4. Core user flows
 
 1. **Register / log in.** Username, email, password. Passwords stored hashed. Logging in goes to `groups.php`.
-2. **Create a group.** Name it; the system generates a join code: exactly 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O/1/I), retried on the rare duplicate. The creator becomes owner and a member. The owner can copy the code with a Copy button on the group page, or replace it with **New join code**.
+2. **Create a group.** Name it; the system generates a join code: exactly 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O/1/I), retried on the rare duplicate. The creator becomes its first member. Any member can copy the code with a Copy button on the group page, or replace it with **New join code**.
 3. **Join a group.** Enter a join code (trimmed, uppercased, exactly 6 letters/digits). The user becomes a member. A wrong code says only "That join code didn't work", never whether a group exists. At most 10 wrong codes per user in any 10 minutes (stored in `join_attempts`, so logging in again doesn't reset it); after that: "Too many attempts, try again in a few minutes." A group has at most 20 members (`MAX_GROUP_MEMBERS` in `join_code.php`); after that: "This group is full.", which doesn't count as a wrong code. Joining locks the group's row while it counts, so two people can't both take the last place. Someone already in the group is never blocked.
 4. **Add a title.**
    a. Search TMDB by name (`search.php`, "Find a title" in the menu or "Add a title" on a group page) and see results with posters. Search is the main way to add; manual entry is a quieter "Can't find it? Add it manually." link. The page shows "Adding to: <group>": `?group=` if it is one of the member's groups, otherwise the `last_group` cookie if valid, otherwise "no group chosen yet", with a small picker to change it. A member in no group is told to join or create a group first and gets no search.
@@ -47,9 +46,9 @@ There is no site-wide admin role. "Owner" is per group.
    c. If TMDB has no match, is unreachable, or the chosen title can't be loaded, use manual entry (name, year, type, genre, and so on).
    d. A confirmation page shows the saved data (with the poster for TMDB titles).
 5. **Vote.** On the group's queue each member can vote +1 or -1 per title, change their vote, or clear it. Each title shows how many voted up and how many voted down, with the member's own vote highlighted. The queue is sorted by score (ups minus downs), ties broken by earliest added. If the title was removed or marked watched in the meantime, the member goes back to the group page with a message and nothing is saved.
-6. **Watch.** The owner marks the top title as watched. It leaves the queue and appears in the group's Watched history.
+6. **Watch or remove.** Any member can mark a title as watched, which moves it from the queue to the group's Watched history, or remove it from the queue after a confirmation. If another member already did either, they see "That title was already removed or marked watched."
 7. **Home page.** For a logged-in member, the home page shows the queued titles of their group, in ranked order (5 fit at once; more scroll sideways): the `last_group` cookie's group if it is valid and they are a member, otherwise the group they joined most recently. Members in no group, or with an empty queue, get a button for the next step instead. Visitors get their own page with a three-step slideshow.
-8. **Leave a group.** Any member can leave from the group page, after a confirmation page. Their votes on queued titles are removed; their votes on watched titles and the titles they added stay. If the owner leaves, the longest-standing member (earliest `joined_at`, ties by `user_id`) becomes the owner. If the only member leaves, the group is deleted with its list, votes and memberships; catalog `titles` stay. All in one transaction. They can rejoin with the join code if the group isn't full.
+8. **Leave a group.** Any member can leave from the group page, after a confirmation page. Their votes on queued titles are removed; their votes on watched titles and the titles they added stay. If the only member leaves, the group is deleted with its list, votes and memberships; catalog `titles` stay. All in one transaction. They can rejoin with the join code if the group isn't full.
 9. **Contact Us.** Any visitor can send a message. It is emailed via PHPMailer and also saved to the database.
 
 ## 5. Pages
@@ -63,7 +62,7 @@ There is no site-wide admin role. "Owner" is per group.
 | `login.php` / `logout.php` | public / member | Session login/logout |
 | `contact.php` | public | Contact Us form, sends email (PHPMailer) |
 | `groups.php` | member | List my groups; create or join a group |
-| `group.php?id=` | member of group | Main "Add a title" button (opens `search.php?group=`); the queue, ranked by votes, with thumbs-up / thumbs-down vote buttons, each with its count (inline SVG; your current vote is highlighted and filled), and Clear; Watched history with the final counts; Members list (username, Owner badge, "You" marker, joined date; owner first, then earliest joined; never emails) with a member count in the header; Leave group button, confirmed at `?confirm_leave=1` |
+| `group.php?id=` | member of group | Main "Add a title" button (opens `search.php?group=`); the queue, ranked by votes, with thumbs-up / thumbs-down vote buttons, each with its count (inline SVG; your current vote is highlighted and filled), and Clear; Watched history with the final counts; Mark watched, Remove and New join code for every member; Members list (username, "You" marker, joined date; earliest joined first; never emails) with a member count in the header; Leave group button, confirmed at `?confirm_leave=1` |
 | `search.php` | member | "Find a title to add": shows which group you're adding to, TMDB search results (well-known titles by default, `?all=1` for everything), and a link to manual entry |
 | `add_title.php` | member | Add-title form (DB-driven dropdown and checkboxes); `?tmdb_id=&media_type=` prefills it from TMDB. Not in the menu: reached from search results, the manual link, or by URL |
 | `titles_all.php` | member | All titles: every title on at least one group's list, once each, A-Z; title info only (no groups, members or notes) |
@@ -86,8 +85,8 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | Table | Key columns | Notes |
 |---|---|---|
 | `users` | `user_id` PK, `username` UNIQUE, `email` UNIQUE, `password_hash`, `created_at` | Login store |
-| `watch_groups` | `group_id` PK, `name`, `join_code` UNIQUE, `owner_id` FK users, `created_at` | |
-| `group_members` | PK (`group_id`, `user_id`), `role` ENUM(owner, member), `joined_at` | Many-to-many users and groups |
+| `watch_groups` | `group_id` PK, `name`, `join_code` UNIQUE, `owner_id` FK users, `created_at` | `owner_id` is who created the group; no longer read |
+| `group_members` | PK (`group_id`, `user_id`), `role` ENUM(owner, member), `joined_at` | Many-to-many users and groups. `role` is no longer used |
 | `genres` | `genre_id` PK, `name` | **Lookup table** feeding the genre dropdown |
 | `streaming_services` | `service_id` PK, `name` | **Lookup table** feeding the checkboxes |
 | `titles` | `title_id` PK, `tmdb_id` NULL, `media_type` ENUM(movie, show), `name`, `release_year`, `overview`, `poster_path`, `tmdb_synced_at` DATETIME NULL, `genre_id` NULL FK genres, UNIQUE (`media_type`, `tmdb_id`) | Shared catalog; one row per real title. TMDB movie and TV ids are separate number spaces, so the unique key includes `media_type`. `tmdb_synced_at` is when the TMDB fields were last fetched (NULL for typed-in titles). |
@@ -105,7 +104,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 ## 7. Key behaviors and rules
 
 - **Authentication:** PHP sessions, `password_hash` / `password_verify`, session ID regenerated on login. At most 10 failed logins per username and IP address, and 50 per IP address, in any 10 minutes (stored in `login_attempts`); after that even the right password is refused with "Too many failed logins. Please wait a few minutes and try again.", whether or not the username exists. Pages marked member require login; otherwise redirect to `login.php`.
-- **Authorization:** every group page and action checks that the user belongs to that group. The owner check is applied to mark-watched, remove and regenerate-code.
+- **Authorization:** every group page and action checks that the user belongs to that group. That is the only check for mark-watched, remove and new-code: every member can do them (`owner_action.php`, named before that changed).
 - **Voting:** value must be +1 or -1; a repeat vote updates the existing row (upsert on the unique key). A member can retract their vote.
 - **TMDB:** the API token lives in `config.php` (not committed). PHP calls TMDB server-side; the browser never sees the token. The site shows TMDB's required attribution in the footer.
 - **Search relevance:** `tmdbSearch()` reads each result's `popularity` and `vote_count`, and skips person and adult results. By default it keeps a result only if `vote_count >= TMDB_MIN_VOTES` (25) or `popularity >= TMDB_MIN_POPULARITY` (20); the constants are at the top of `tmdb.php`. Kept results stay in TMDB's own order, except that titles exactly matching the search text (case-insensitive) move to the top, still in TMDB's order. Then the list is cut to `TMDB_MAX_RESULTS` (10). If the filter would leave nothing, the unfiltered list is shown (same ordering and cap) with the note "No well-known matches, showing everything TMDB found." When results were left out, a "Show all results" link re-runs the search with `all=1`: no filter, same ordering, up to the 20 TMDB returns, with a "Show fewer results" link back. An `all=1` search counts toward the search rate limit like any other.
@@ -128,7 +127,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
   - **Members:** "Hi \<username\>, what are we watching?", buttons for the group, a gold ticket with its top queued title, and "Top picks in \<group\>": one card per queued title, each linking to the group page. The box is centered and as wide as its cards: with 1 or 2 titles an "Add more titles" card (to `search.php?group=`) takes the next spot, and with more than 5 the box stays 5 cards wide and the row scrolls sideways (also with the arrow keys). On phones up to 5 titles are stacked rows and more than 5 are a swipe row. No voting here. The ranking is the same as `group.php`, from the shared `queue_rank.php`. Each card shows the rank, poster, title, type, genre and vote counts, with the member's own vote highlighted. The poster shows only if `poster_path` passes `tmdbIsPosterPathValid()` (hotlinked from `image.tmdb.org`); otherwise, or if the poster doesn't load, a dark box shows the title. Long titles are cut after 3 lines.
   - **Visitors:** the "Three steps to tonight's pick" section, one step at a time every 2.5 seconds, with dots. It pauses while the mouse is over it or the keyboard is on a dot. The plugin can't pause for keyboard focus, so it runs with `auto: false` and a small timer in `home_visitor.php` clicks the next dot. It never moves by itself when the visitor prefers reduced motion. Without JavaScript all three steps show as a list.
   - **Visitor voting demo:** 5 popular movies (or 3 backup titles) with made-up vote counts and thumbs up/down in jQuery only. Nothing is sent or saved; the cards re-sort (ties keep their original order) and the hero ticket shows the top one.
-  - **Group page scroll position:** after a vote, an owner action, or Cancel, `group.php` opens at the same scroll position (a small script and `sessionStorage`). If you are scrolled down, the one-time message is pinned to the top of the window with a Close button. Without JavaScript the page opens at the top.
+  - **Group page scroll position:** after a vote, another action, or Cancel, `group.php` opens at the same scroll position (a small script and `sessionStorage`). If you are scrolled down, the one-time message is pinned to the top of the window with a Close button. Without JavaScript the page opens at the top.
   - **Nothing to show:** a member in no group gets "Create or join a group"; with an empty queue, "Find a title" and "Open group". No ticket and no cards.
   - **Popular movies:** `popular_movies.php` asks TMDB's `/discover/movie` for US theatrical releases (limited or wide) from the last 90 days, first released within the last year, rated G to PG-13, most popular first, and keeps the first 5 with a poster. The list is saved in `popular_movies.cache.json` and refreshed at most once a day, with a 2-second limit. After a failure it waits 30 minutes, and uses the saved list until it is 7 days old. After that, or without a token, the page shows Parasite, Everything Everywhere All at Once and Severance, written in `home_visitor.php`. A poster that doesn't load leaves a box with the title.
   - **Privacy:** for visitors the page never opens the database. Posters are hotlinked, so the visitor's browser loads them from `image.tmdb.org`.
@@ -174,7 +173,6 @@ Tip: the course assignment form (`add_title.html` / `response.php`) becomes the 
 
 - Does the instructor require a named jQuery *plugin* for the menu, or is custom jQuery acceptable? (ADR-0011 assumes custom jQuery is acceptable and falls back to SmartMenus if not.)
 - Does the instructor allow third-party Composer/PHPMailer and an external API (TMDB)? Confirm before building.
-- Should an owner be able to delete a group that still has other members? Currently a group is deleted only when its last member leaves.
 
 ## 12. Testing
 

@@ -27,7 +27,9 @@ write the next date here.
 ## Groups
 
 Logging in opens **Your groups** (`groups.php`). A group can have at most 20 members (`MAX_GROUP_MEMBERS`
-in `join_code.php`); after that, joining says "This group is full."
+in `join_code.php`); after that, joining says "This group is full." All members are equal: anyone in the group can mark titles
+watched, remove them and make a new join code. The database columns `group_members.role` and
+`watch_groups.owner_id` are left over from when a group had an owner, and nothing reads them.
 
 The site's two fonts are in `fonts/`, with their licenses.
 
@@ -92,7 +94,7 @@ ALTER TABLE titles ADD COLUMN tmdb_synced_at DATETIME NULL DEFAULT NULL AFTER po
 - sets the demo groups' join codes: **Friday Movie Night `EA7Z8J`**, **Apartment 4B `KHZ5RA`**.
 
 Join codes are now exactly 6 characters, and the join form no longer accepts old 8-character
-codes. Any other group can get a 6-character code from its owner's **New join code** button.
+codes. Any other group can get a 6-character code from any member's **New join code** button.
 
 **Failed-login limit:** run `database/upgrade_login_attempts.sql` once (phpMyAdmin, SQL tab or
 Import). It is safe to run again. It creates the `login_attempts` table (if missing). Logging in
@@ -107,10 +109,10 @@ titles that have no TMDB id. A title you already added from TMDB yourself is ski
 `sample_data.sql` creates three members (maya / watchparty123, jordan / movienight,
 sam / popcorn42) and two groups:
 
-| Group | Owner | Join code |
+| Group | Members | Join code |
 |---|---|---|
-| Friday Movie Night | maya | `EA7Z8J` |
-| Apartment 4B | jordan | `KHZ5RA` |
+| Friday Movie Night | maya, jordan, sam | `EA7Z8J` |
+| Apartment 4B | jordan, sam | `KHZ5RA` |
 
 ## Testing
 

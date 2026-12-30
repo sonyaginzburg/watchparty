@@ -22,17 +22,17 @@ async function join(page, user, code) {
   await expect(page.locator('.flash.notice-success')).toContainText('You joined');
 }
 
-// A new group with an owner and the given members, in joining order.
+// A new group: its creator and the given members, in joining order.
 async function setupGroup(page, ...members) {
-  const owner = makeUser('own');
+  const creator = makeUser('own');
   const name = `Leave ${uniqueUsername('g')}`;
-  await login(page, owner.username, PASSWORD);
+  await login(page, creator.username, PASSWORD);
   const groupId = await createGroup(page, name);
   const code = await createdJoinCode(page);
   for (const member of members) {
     await join(page, member, code);
   }
-  return { owner, name, groupId, code };
+  return { creator, name, groupId, code };
 }
 
 // Puts a catalog title on the group's list with the given votes ([user, +1/-1]).
@@ -52,10 +52,9 @@ function count(from) {
   return Number(queryTestDb(`SELECT COUNT(*) AS n FROM ${from}`)[0].n);
 }
 
-function owners(groupId) {
-  return queryTestDb(`SELECT g.owner_id, m.user_id FROM watch_groups g
-                        JOIN group_members m ON m.group_id = g.group_id AND m.role = 'owner'
-                       WHERE g.group_id = ${groupId}`).map((r) => [Number(r.owner_id), Number(r.user_id)]);
+// The user_ids in a group, lowest first.
+function members(groupId) {
+  return queryTestDb(`SELECT user_id FROM group_members WHERE group_id = ${groupId} ORDER BY user_id`).map((r) => Number(r.user_id));
 }
 
 async function getCsrf(page) {
@@ -69,9 +68,9 @@ function postLeave(page, form) {
 
 test('a member leaves: confirmation, notice, no access, votes and titles handled, can rejoin', async ({ page }) => {
   const leaver = makeUser('mem');
-  const { owner, name, groupId, code } = await setupGroup(page, leaver);
-  const queued = addEntry(groupId, 1, leaver, 'queued', [[owner, 1], [leaver, 1]]);
-  const watched = addEntry(groupId, 2, leaver, 'watched', [[owner, 1], [leaver, 1]]);
+  const { creator, name, groupId, code } = await setupGroup(page, leaver);
+  const queued = addEntry(groupId, 1, leaver, 'queued', [[creator, 1], [leaver, 1]]);
+  const watched = addEntry(groupId, 2, leaver, 'watched', [[creator, 1], [leaver, 1]]);
   // A vote in another group must survive.
   const other = await setupGroup(page, leaver);
   const elsewhere = addEntry(other.groupId, 1, leaver, 'queued', [[leaver, 1]]);
@@ -82,7 +81,7 @@ test('a member leaves: confirmation, notice, no access, votes and titles handled
   await expect(page).toHaveURL(/confirm_leave=1$/);
   await expect(page.locator('h1')).toHaveText(`Leave ${name}?`);
   await expect(page.locator('.leave-confirm')).toContainText('Your votes on queued titles will be removed');
-  await expect(page.locator('.leave-confirm')).not.toContainText(/become the owner|delete/);
+  await expect(page.locator('.leave-confirm')).not.toContainText(/owner|delete/);
   await expect(page.locator('.vote-form')).toHaveCount(0);
 
   // Cancel goes back and changes nothing.
@@ -102,11 +101,11 @@ test('a member leaves: confirmation, notice, no access, votes and titles handled
   await expect(page).toHaveURL(/groups\.php$/);
 
   expect(count(`votes WHERE group_title_id = ${queued} AND user_id = ${leaver.id}`)).toBe(0);
-  expect(count(`votes WHERE group_title_id = ${queued}`)).toBe(1); // the owner's vote is untouched
+  expect(count(`votes WHERE group_title_id = ${queued}`)).toBe(1); // the other member's vote is untouched
   expect(count(`votes WHERE group_title_id = ${watched}`)).toBe(2);
   expect(count(`votes WHERE group_title_id = ${elsewhere}`)).toBe(1);
   expect(count(`group_titles WHERE group_id = ${groupId} AND added_by = ${leaver.id}`)).toBe(2);
-  expect(owners(groupId)).toEqual([[owner.id, owner.id]]);
+  expect(members(groupId)).toEqual([creator.id]);
 
   await join(page, leaver, code);
   await page.goto(`/group.php?id=${groupId}`);
@@ -114,56 +113,44 @@ test('a member leaves: confirmation, notice, no access, votes and titles handled
   expect(await voteCounts(page.locator('h2:has-text("Watched") ~ .table-scroll'))).toBe('2/0'); // final votes unchanged
 });
 
-test('the owner leaves: the longest-standing member takes over, not the lowest user_id', async ({ page }) => {
-  const lowId = makeUser('low');
-  const longest = makeUser('long');
-  const { owner, name, groupId, code } = await setupGroup(page, lowId, longest);
-  execTestDb(`UPDATE group_members SET joined_at = '2025-01-01 12:00:00' WHERE group_id = ${groupId} AND user_id = ${longest.id};`);
-  addEntry(groupId, 1, owner, 'queued', [[owner, 1]]);
+test('the person who created the group leaves: same page as anyone, nobody is promoted, the rest carry on', async ({ page }) => {
+  const [a, b] = [makeUser('mema'), makeUser('memb')];
+  const { creator, name, groupId, code } = await setupGroup(page, a, b);
+  // As in groups made before all members were equal.
+  execTestDb(`UPDATE group_members SET role = 'owner' WHERE group_id = ${groupId} AND user_id = ${creator.id};`);
+  addEntry(groupId, 1, creator, 'queued', [[creator, 1], [a, 1]]);
+  addEntry(groupId, 2, creator, 'queued', []);
+  const roles = () => queryTestDb(`SELECT DISTINCT role FROM group_members WHERE group_id = ${groupId}`);
 
-  await login(page, owner.username, PASSWORD);
+  await login(page, creator.username, PASSWORD);
   await page.goto(`/group.php?id=${groupId}&confirm_leave=1`);
-  await expect(page.locator('.leave-confirm .notice-warn')).toContainText(`${longest.username} will become the owner`);
-  await expect(page.locator('.leave-confirm')).not.toContainText('delete');
+  await expect(page.locator('.leave-confirm')).not.toContainText(new RegExp(`owner|delete|${a.username}|${b.username}`));
+  await expect(page.locator('.leave-confirm .notice-warn')).toHaveCount(0);
   await page.click('button:has-text("Leave group")');
   await expect(page.locator('.flash.notice-success')).toHaveText(`You left ${name}.`);
 
-  expect(owners(groupId)).toEqual([[longest.id, longest.id]]);
+  expect(members(groupId)).toEqual([a.id, b.id]);
+  expect(roles()).toEqual([{ role: 'member' }]);
   await page.goto(`/group.php?id=${groupId}`);
   await expect(page).toHaveURL(/groups\.php$/);
 
-  // Rejoining does not give the old owner their role back.
-  await join(page, owner, code);
-  await page.goto(`/group.php?id=${groupId}`);
-  await expect(page.locator('body')).not.toContainText('Owner actions');
-  expect(owners(groupId)).toEqual([[longest.id, longest.id]]);
+  // Both of the others can still do everything.
+  for (const user of [a, b]) {
+    await login(page, user.username, PASSWORD);
+    await page.goto(`/group.php?id=${groupId}`);
+    await expect(page.locator('a:has-text("New join code")')).toBeVisible();
+    await page.locator('button:has-text("Mark watched")').first().click();
+    await expect(page.locator('.flash.notice-success')).toContainText('as watched.');
+  }
 
-  // The new owner's actions really work.
-  await login(page, longest.username, PASSWORD);
-  await page.goto(`/group.php?id=${groupId}`);
-  await expect(page.locator('a:has-text("New join code")')).toBeVisible();
-  await page.click('button:has-text("Mark watched")');
-  await expect(page.locator('.flash.notice-success')).toContainText('as watched.');
-});
-
-test('the owner leaves with tied joined dates: the lowest user_id takes over', async ({ page }) => {
-  const first = makeUser('tiea');
-  const second = makeUser('tieb');
-  const { owner, groupId } = await setupGroup(page, second, first);
-  execTestDb(`UPDATE group_members SET joined_at = '2025-01-01 12:00:00' WHERE group_id = ${groupId};`);
-
-  await login(page, owner.username, PASSWORD);
-  await page.goto(`/group.php?id=${groupId}&confirm_leave=1`);
-  await expect(page.locator('.leave-confirm .notice-warn')).toContainText(`${first.username} will become the owner`);
-  await page.click('button:has-text("Leave group")');
-  await expect(page).toHaveURL(/groups\.php$/);
-  expect(owners(groupId)).toEqual([[first.id, first.id]]);
+  await join(page, creator, code); // back in, like anyone else
+  expect(members(groupId)).toEqual([creator.id, a.id, b.id].sort((x, y) => x - y));
 });
 
 test('the only member leaves: strong warning, the group and its data go, catalog titles stay', async ({ page }) => {
-  const { owner, name, groupId, code } = await setupGroup(page);
-  const queued = addEntry(groupId, 1, owner, 'queued', [[owner, 1]]);
-  const watched = addEntry(groupId, 2, owner, 'watched', [[owner, 1]]);
+  const { creator, name, groupId, code } = await setupGroup(page);
+  const queued = addEntry(groupId, 1, creator, 'queued', [[creator, 1]]);
+  const watched = addEntry(groupId, 2, creator, 'watched', [[creator, 1]]);
   const titlesBefore = count('titles');
 
   await page.goto(`/group.php?id=${groupId}&confirm_leave=1`);
@@ -187,9 +174,9 @@ test('the only member leaves: strong warning, the group and its data go, catalog
 
 test('everyone else leaves while my page is open: I see the delete warning before anything is deleted', async ({ page }) => {
   const member = makeUser('stale');
-  const { owner, groupId } = await setupGroup(page, member);
+  const { creator, groupId } = await setupGroup(page, member);
 
-  await login(page, owner.username, PASSWORD);
+  await login(page, creator.username, PASSWORD);
   await page.goto(`/group.php?id=${groupId}&confirm_leave=1`);
   execTestDb(`DELETE FROM group_members WHERE group_id = ${groupId} AND user_id = ${member.id};`);
 
@@ -197,14 +184,14 @@ test('everyone else leaves while my page is open: I see the delete warning befor
   await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}&confirm_leave=1$`));
   await expect(page.locator('.flash.notice-warn')).toContainText('you are now the only member');
   await expect(page.locator('.leave-confirm .error-box')).toContainText('Leaving will delete this group');
-  expect(owners(groupId)).toEqual([[owner.id, owner.id]]);
+  expect(members(groupId)).toEqual([creator.id]);
 
   await page.click('button:has-text("Leave and delete group")');
   await expect(page).toHaveURL(/groups\.php$/);
   expect(count(`watch_groups WHERE group_id = ${groupId}`)).toBe(0);
 });
 
-test('someone joins while the delete warning is open: the group is kept and they become the owner', async ({ page }) => {
+test('someone joins while the delete warning is open: the group is kept for them', async ({ page }) => {
   const joiner = makeUser('late');
   const { groupId } = await setupGroup(page);
   await page.goto(`/group.php?id=${groupId}&confirm_leave=1`);
@@ -212,7 +199,7 @@ test('someone joins while the delete warning is open: the group is kept and they
 
   await page.click('button:has-text("Leave and delete group")');
   await expect(page).toHaveURL(/groups\.php$/);
-  expect(owners(groupId)).toEqual([[joiner.id, joiner.id]]);
+  expect(members(groupId)).toEqual([joiner.id]);
 });
 
 test.describe('security', () => {
@@ -237,8 +224,8 @@ test.describe('security', () => {
 
   test('a non-member gets 403 for a real group, a made-up id and a bad id, and nothing changes', async ({ page }) => {
     const outsider = makeUser('out');
-    const { owner, groupId } = await setupGroup(page); // one member: a wrong check here would delete it
-    addEntry(groupId, 1, owner, 'queued', [[owner, 1]]);
+    const { creator, groupId } = await setupGroup(page); // one member: a wrong check here would delete it
+    addEntry(groupId, 1, creator, 'queued', [[creator, 1]]);
 
     await login(page, outsider.username, PASSWORD);
     const csrf = await getCsrf(page);
@@ -246,7 +233,7 @@ test.describe('security', () => {
       const response = await postLeave(page, { csrf, group_id, confirm_delete: '1' });
       expect(response.status()).toBe(403);
     }
-    expect(owners(groupId)).toEqual([[owner.id, owner.id]]);
+    expect(members(groupId)).toEqual([creator.id]);
     expect(count(`votes v JOIN group_titles gt ON gt.group_title_id = v.group_title_id WHERE gt.group_id = ${groupId}`)).toBe(1);
 
     // The confirmation page is closed to them too.
@@ -274,8 +261,8 @@ test('a last_group cookie for a group I just left is ignored everywhere', async 
   const user = makeUser('cook');
   const stays = await setupGroup(page, user);
   const left = await setupGroup(page, user);
-  addEntry(stays.groupId, 1, stays.owner, 'queued', []);
-  addEntry(left.groupId, 2, left.owner, 'queued', []);
+  addEntry(stays.groupId, 1, stays.creator, 'queued', []);
+  addEntry(left.groupId, 2, left.creator, 'queued', []);
 
   await login(page, user.username, PASSWORD);
   await page.goto(`/group.php?id=${left.groupId}`); // sets the cookie
@@ -299,10 +286,10 @@ test('a last_group cookie for a group I just left is ignored everywhere', async 
 
 test('the confirmation pages fit a phone, even with a 50-character group name', async ({ page }) => {
   const member = makeUser('fit');
-  const { owner, groupId } = await setupGroup(page, member);
+  const { creator, groupId } = await setupGroup(page, member);
   execTestDb(`UPDATE watch_groups SET name = '${'W'.repeat(50)}' WHERE group_id = ${groupId};`);
   await page.setViewportSize({ width: 320, height: 700 });
-  for (const user of [member, owner]) {
+  for (const user of [member, creator]) {
     await login(page, user.username, PASSWORD);
     await page.goto(`/group.php?id=${groupId}&confirm_leave=1`);
     await expect(page.locator('button:has-text("Leave group")')).toBeVisible();

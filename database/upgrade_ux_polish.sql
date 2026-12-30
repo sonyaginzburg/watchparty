@@ -23,5 +23,5 @@ UPDATE watch_groups SET join_code = 'EA7Z8J' WHERE name = 'Friday Movie Night';
 UPDATE watch_groups SET join_code = 'KHZ5RA' WHERE name = 'Apartment 4B';
 
 -- Other groups keep their old 8-character codes, which the join form no longer
--- accepts. Their owners can click "New join code" on the group page to get a
+-- accepts. Any member can click "New join code" on the group page to get a
 -- 6-character one.

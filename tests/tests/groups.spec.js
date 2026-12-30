@@ -14,6 +14,7 @@ test.describe('create a group', () => {
     await expect(page).toHaveURL(/groups\.php$/);
     await expect(page.locator('.flash.notice-success')).toContainText(`Group "${groupName}" created. Share join code`);
     expect(await createdJoinCode(page)).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/);
+    await expect(page.locator('.data-table th')).toHaveText(['Group', 'Join code', 'Queue']);
   });
 
   test('a too-short name shows an error and keeps the typed text', async ({ page }) => {
@@ -67,7 +68,7 @@ test.describe('join a group', () => {
   });
 
   test('a code for a group you already belong to shows an error', async ({ page }) => {
-    // Jordan is already the owner of Apartment 4B (seeded, join code KHZ5RA).
+    // Jordan is already in Apartment 4B (seeded, join code KHZ5RA).
     await login(page, 'jordan', 'movienight');
     await page.goto('/groups.php');
 
@@ -80,8 +81,8 @@ test.describe('join a group', () => {
 
 test.describe('join-code privacy', () => {
   test('the old ?created= / ?joined= URLs show nothing (notices are one-time flashes now)', async ({ page }) => {
-    // Apartment 4B (group_id 2) is seeded with jordan as owner and sam as a
-    // member. Maya is never added to it by any test, so this must stay a
+    // Apartment 4B (group_id 2) is seeded with jordan and sam as
+    // members. Maya is never added to it by any test, so this must stay a
     // "not my group" case regardless of test order.
     await login(page, 'maya', 'watchparty123');
     await page.goto('/groups.php?created=2');

@@ -13,7 +13,7 @@ const JOIN_CODE_LENGTH   = 6;
 const JOIN_ATTEMPT_LIMIT          = 10;
 const JOIN_ATTEMPT_WINDOW_MINUTES = 10;
 
-// The most members a group can have, the owner included.
+// The most members a group can have.
 const MAX_GROUP_MEMBERS = 20;
 
 function generateJoinCode() {

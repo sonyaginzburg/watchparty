@@ -82,7 +82,7 @@ test.describe('one-time notices (flash)', () => {
 
   test('mark watched, remove and new join code name what changed, once', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
-    const groupId = await createGroup(page, `UX Owner Flash ${Date.now()}`);
+    const groupId = await createGroup(page, `UX Action Flash ${Date.now()}`);
     const watchName = `UX Watch Me ${Date.now()}`;
     const removeName = `UX Remove Me ${Date.now()}`;
     await addManualTitle(page, groupId, watchName);
@@ -183,10 +183,10 @@ test.describe('one-time notices (flash)', () => {
 test.describe('join code Copy button (group.php)', () => {
   const copyButton = (page) => page.getByRole('button', { name: 'Copy join code', exact: true });
 
-  test('owner: clicking Copy puts the code on the clipboard and announces "Copied!"', async ({ page, context }) => {
+  test('clicking Copy puts the code on the clipboard and announces "Copied!"', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:8081' });
     await login(page, 'sam', 'popcorn42');
-    const groupId = await createGroup(page, `UX Copy Owner ${Date.now()}`);
+    const groupId = await createGroup(page, `UX Copy ${Date.now()}`);
     const code = queryTestDb(`SELECT join_code FROM watch_groups WHERE group_id = ${groupId}`)[0].join_code;
     await page.goto(`/group.php?id=${groupId}`);
 
@@ -200,7 +200,7 @@ test.describe('join code Copy button (group.php)', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
   });
 
-  test('owner: without the Clipboard API the code is selected instead, with a hint', async ({ page }) => {
+  test('without the Clipboard API the code is selected instead, with a hint', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
     const groupId = await createGroup(page, `UX Copy Fallback ${Date.now()}`);
     const code = queryTestDb(`SELECT join_code FROM watch_groups WHERE group_id = ${groupId}`)[0].join_code;
@@ -214,18 +214,19 @@ test.describe('join code Copy button (group.php)', () => {
     expect(await page.evaluate(() => window.getSelection().toString())).toBe(code);
   });
 
-  test('members see the code but no Copy button', async ({ page }) => {
-    await login(page, 'jordan', 'movienight'); // a member, not the owner, of Friday Movie Night
+  test('every member has the Copy button, not only whoever created the group', async ({ page }) => {
+    await login(page, 'jordan', 'movienight'); // maya created Friday Movie Night
     await page.goto('/group.php?id=1');
     await expect(page.locator('.join-code code')).toHaveText(/^[A-Z0-9]+$/);
-    await expect(page.locator('#copy-code')).toHaveCount(0);
-    await expect(page.locator('#copy-status')).toHaveCount(0);
+    await expect(copyButton(page)).toBeVisible();
+    await copyButton(page).click();
+    await expect(page.locator('#copy-status')).not.toBeEmpty();
   });
 
   test('without JavaScript the Copy button never appears', async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
-    await login(page, 'maya', 'watchparty123'); // owner of Friday Movie Night
+    await login(page, 'maya', 'watchparty123');
     await page.goto('/group.php?id=1');
     await expect(page.locator('.join-code code')).toBeVisible();
     await expect(page.locator('#copy-code')).toBeHidden();
@@ -267,7 +268,7 @@ test.describe('empty states', () => {
     const groupId = await createGroup(page, `UX Empty Watched ${Date.now()}`);
     await page.goto(`/group.php?id=${groupId}`);
     await expect(page.locator('h2:has-text("Watched") + .empty-state')).toHaveText(
-      'Nothing watched yet. When the owner marks a title as watched, it moves here.');
+      'Nothing watched yet. When someone marks a title as watched, it moves here.');
   });
 
   test('search with no results suggests what to try, plus the manual link', async ({ page }) => {

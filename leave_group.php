@@ -1,10 +1,8 @@
 <?php
 // Leaves a group. Only the form on group.php?confirm_leave=1 posts here.
-// What happens depends on who is leaving, decided here on the server:
-//   - a member:                 their membership and queued votes are removed
-//   - the owner, others remain: the same, and the member who joined earliest
-//                               becomes the owner
-//   - the only member:          the whole group is deleted
+// What happens is decided here on the server:
+//   - others remain:   my membership and queued votes are removed
+//   - the only member: the whole group is deleted
 require 'auth.php';
 require 'db.php';
 require_once 'flash.php';
@@ -38,33 +36,25 @@ try {
 
     // FOR UPDATE locks this group's row until commit. A second person leaving
     // (or joining) at the same moment waits here, so two people can't both
-    // see "someone else is still here" and leave the group with no owner.
+    // see "someone else is still here" and leave an empty group behind.
     $lock = $pdo->prepare('SELECT name FROM watch_groups WHERE group_id = ? FOR UPDATE');
     $lock->execute([$groupId]);
     $groupName = $lock->fetchColumn();
 
-    $mine = $pdo->prepare('SELECT role FROM group_members WHERE group_id = ? AND user_id = ?');
-    $mine->execute([$groupId, $currentUserId]);
-    $myRole = $mine->fetchColumn();
+    $count = $pdo->prepare(
+        'SELECT COUNT(*) AS members, COALESCE(SUM(user_id = ?), 0) AS mine
+           FROM group_members WHERE group_id = ?'
+    );
+    $count->execute([$currentUserId, $groupId]);
+    $current = $count->fetch();
 
     // Same answer for a made-up id and a real group I'm not in.
-    if ($groupName === false || $myRole === false) {
+    if ($groupName === false || (int) $current['mine'] === 0) {
         $pdo->rollBack();
         rejectLeave("Forbidden: you're not a member of that group.");
     }
 
-    // The member who has been here longest, not counting me (user_id breaks a
-    // tie). group.php names this same person on the confirmation page.
-    $next = $pdo->prepare(
-        'SELECT user_id FROM group_members
-          WHERE group_id = ? AND user_id <> ?
-          ORDER BY joined_at ASC, user_id ASC
-          LIMIT 1'
-    );
-    $next->execute([$groupId, $currentUserId]);
-    $nextUserId = $next->fetchColumn();
-
-    if ($nextUserId === false) {
+    if ((int) $current['members'] === 1) {
         // I'm the only member, so leaving deletes the group. If everyone else
         // left while my confirmation page was open, I never saw that warning:
         // change nothing and show the page again.
@@ -88,14 +78,6 @@ try {
                JOIN group_titles gt ON gt.group_title_id = v.group_title_id
               WHERE gt.group_id = ? AND gt.status = 'queued' AND v.user_id = ?"
         )->execute([$groupId, $currentUserId]);
-
-        if ($myRole === 'owner') {
-            // The owner is stored in two places; keep both in step.
-            $pdo->prepare("UPDATE group_members SET role = 'owner' WHERE group_id = ? AND user_id = ?")
-                ->execute([$groupId, $nextUserId]);
-            $pdo->prepare('UPDATE watch_groups SET owner_id = ? WHERE group_id = ?')
-                ->execute([$nextUserId, $groupId]);
-        }
 
         $pdo->prepare('DELETE FROM group_members WHERE group_id = ? AND user_id = ?')
             ->execute([$groupId, $currentUserId]);
