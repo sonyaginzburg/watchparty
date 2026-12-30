@@ -3,6 +3,7 @@ require 'auth.php';
 require 'db.php';
 require 'tmdb.php';        // for tmdbIsPosterPathValid() only - no TMDB call is made here
 require 'queue_rank.php';
+require 'watch_date.php';
 
 $groupId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
 if ($groupId === false || $groupId === null) {
@@ -83,7 +84,7 @@ $watchedStmt = $pdo->prepare(
        LEFT JOIN votes v ON v.group_title_id = gt.group_title_id
       WHERE gt.group_id = ? AND gt.status = 'watched'
       GROUP BY gt.group_title_id, gt.watched_at, t.name, t.media_type, t.release_year, ge.name, u.username
-      ORDER BY gt.watched_at DESC"
+      ORDER BY DATE(gt.watched_at) DESC, gt.group_title_id DESC"
 );
 $watchedStmt->execute([$currentUserId, $groupId]);
 $watched = $watchedStmt->fetchAll();
@@ -118,16 +119,11 @@ function titleMeta($row) {
 
 // Inline confirmations, both GET-driven (no data change). An id that isn't in
 // this queue (any more) is ignored silently.
-$confirmRemoveId = null;
-$requestedRemoveId = filter_input(INPUT_GET, 'confirm_remove', FILTER_VALIDATE_INT);
-if ($requestedRemoveId !== false && $requestedRemoveId !== null) {
-    foreach ($queue as $row) {
-        if ((int) $row['group_title_id'] === $requestedRemoveId) {
-            $confirmRemoveId = $requestedRemoveId;
-            break;
-        }
-    }
-}
+$queuedIds = array_map('intval', array_column($queue, 'group_title_id'));
+$confirmRemoveId = filter_input(INPUT_GET, 'confirm_remove', FILTER_VALIDATE_INT);
+if (!in_array($confirmRemoveId, $queuedIds, true)) { $confirmRemoveId = null; }
+$confirmWatchId = filter_input(INPUT_GET, 'confirm_watch', FILTER_VALIDATE_INT);   // "When did you watch it?"
+if (!in_array($confirmWatchId, $queuedIds, true)) { $confirmWatchId = null; }
 $confirmNewCode = isset($_GET['confirm_newcode']);
 
 // owner_action.php's notices (watched, removed, new code) arrive as a
@@ -263,14 +259,20 @@ endif;
                   <button type="submit" class="btn btn-small" aria-label="Yes, remove <?php echo e($row['title_name']); ?>">Yes, remove</button>
                 </form>
                 <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>" aria-label="Cancel removing <?php echo e($row['title_name']); ?>">Cancel</a>
-              <?php else: ?>
-                <form action="owner_action.php" method="post">
+              <?php elseif ($confirmWatchId === (int) $row['group_title_id']): ?>
+                <form action="owner_action.php" method="post" class="watch-form">
                   <input type="hidden" name="csrf" value="<?php echo e($_SESSION['csrf']); ?>">
                   <input type="hidden" name="action" value="watch">
                   <input type="hidden" name="group_id" value="<?php echo (int) $group['group_id']; ?>">
                   <input type="hidden" name="group_title_id" value="<?php echo (int) $row['group_title_id']; ?>">
-                  <button type="submit" class="btn btn-small btn-ghost" aria-label="Mark <?php echo e($row['title_name']); ?> as watched">Watched</button>
+                  <label for="watched_on">When did you watch it?</label>
+                  <input type="date" id="watched_on" name="watched_on" required min="<?php echo WATCH_DATE_MIN; ?>"
+                         max="<?php echo watchDateToday(); ?>" value="<?php echo watchDateToday(); ?>">
+                  <button type="submit" class="btn btn-small" aria-label="Save the date for <?php echo e($row['title_name']); ?>">Save</button>
+                  <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>" aria-label="Cancel marking <?php echo e($row['title_name']); ?> as watched">Cancel</a>
                 </form>
+              <?php else: ?>
+                <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_watch=<?php echo (int) $row['group_title_id']; ?>" aria-label="Mark <?php echo e($row['title_name']); ?> as watched">Watched</a>
                 <a class="btn btn-small btn-ghost" href="group.php?id=<?php echo (int) $group['group_id']; ?>&amp;confirm_remove=<?php echo (int) $row['group_title_id']; ?>" aria-label="Remove <?php echo e($row['title_name']); ?>">Remove</a>
               <?php endif; ?>
             </div>
@@ -288,7 +290,7 @@ endif;
           <li>
             <div>
               <strong><?php echo e($row['title_name']); ?></strong>
-              <p><?php echo e(titleMeta($row)); ?> · Watched <?php echo e(date('M j, Y g:i A', strtotime($row['watched_at']))); ?> · Added by <?php echo e($row['added_by_name']); ?></p>
+              <p><?php echo e(titleMeta($row)); ?> · Watched <?php echo e(date('M j, Y', strtotime($row['watched_at']))); ?> · Added by <?php echo e($row['added_by_name']); ?></p>
             </div>
             <?php echo voteCounts($row['ups'], $row['downs'], $row['my_vote']); ?>
           </li>

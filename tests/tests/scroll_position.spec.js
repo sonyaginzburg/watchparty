@@ -1,6 +1,6 @@
 // group.php keeps your place after a vote or another action, and its message stays in sight.
 const { test, expect } = require('@playwright/test');
-const { login, createGroup } = require('../helpers/users');
+const { login, createGroup, markWatched } = require('../helpers/users');
 const { execTestDb } = require('../helpers/db');
 
 // A new group of sam's with 12 invented queued titles, so the page is long. "Title 12" is last.
@@ -80,7 +80,15 @@ for (const [size, width, height] of [['desktop', 1280, 600], ['phone', 375, 667]
 
     test('Mark watched keeps the place, and the message is in sight', async ({ page }) => {
       const { row, tag } = await longGroup(page);
-      await clickAndExpectSamePlace(page, row(8).getByRole('button', { name: /^Mark .* as watched$/ }), 'Mark watched');
+      const open = row(8).getByRole('link', { name: /^Mark .* as watched$/ });
+      await clickAndExpectSamePlace(page, open, 'Watched', /confirm_watch=/);
+      await clickAndExpectSamePlace(page, row(8).getByRole('link', { name: /^Cancel/ }), 'Cancel', /id=\d+$/);
+      await clickAndExpectSamePlace(page, open, 'Watched again');
+      await row(8).locator('form').last().evaluate((form) => { form.noValidate = true; });
+      await row(8).locator('#watched_on').fill('');
+      await clickAndExpectSamePlace(page, row(8).getByRole('button', { name: /^Save/ }), 'Save without a date', /confirm_watch=/);
+      await expectMessageInSight(page, 'Please choose today or a date in the past.');
+      await clickAndExpectSamePlace(page, row(8).getByRole('button', { name: /^Save/ }), 'Save', /id=\d+$/);
       await expectMessageInSight(page, `Marked Title 8 ${tag} as watched.`);
     });
   });
@@ -129,7 +137,7 @@ test('opening a group normally starts at the top, also right after an action els
 test('at the top of the page the message stays in its usual place', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { row, tag } = await longGroup(page);
-  await row(1).getByRole('button', { name: /^Mark .* as watched$/ }).click();
+  await markWatched(row(1));
   await expectMessageInSight(page, `Marked Title 1 ${tag} as watched.`);
   await expect(page.locator('main > .flash-area')).toHaveCount(1);
   await expect(page.locator('.flash-close')).toHaveCount(0);

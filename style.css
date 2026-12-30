@@ -2595,3 +2595,37 @@ main:has(.page .narrow) .flash-area {
     min-height: 44px;
   }
 }
+
+/* ---------- Group page: "When did you watch it?" (group.php) ---------- */
+.watch-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+
+.watch-form label {
+  width: 100%;
+}
+
+.watch-form input[type="date"] {
+  min-width: 0;
+  min-height: 44px;
+  padding: .3rem .5rem;
+  font: inherit;
+  font-size: 1rem;               /* smaller than 16px makes iPhones zoom in */
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--muted);
+  border-radius: 8px;
+}
+
+@media (min-width: 861px) {
+  .watch-form input[type="date"] {
+    width: 100%;
+  }
+
+  .queue-card:has(.watch-form) {
+    grid-template-columns: auto 5.75rem minmax(0, 1fr) auto 11.5rem;   /* room for the date */
+  }
+}

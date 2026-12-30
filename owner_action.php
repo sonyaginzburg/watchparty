@@ -5,6 +5,7 @@
 require 'auth.php';
 require 'db.php';
 require 'join_code.php';
+require 'watch_date.php';
 require_once 'flash.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -57,9 +58,15 @@ if ($action === 'watch' || $action === 'remove') {
         $find->execute([$groupTitleId, $currentUserId]);
         $row = $find->fetch();
 
-        if ($row && $action === 'watch') {
-            $pdo->prepare("UPDATE group_titles SET status = 'watched', watched_at = NOW() WHERE group_title_id = ?")
-                ->execute([$groupTitleId]);
+        // Checked only now, so people outside the group get the same 403 for any date.
+        $dateError = ($row && $action === 'watch') ? watchDateError($_POST['watched_on'] ?? null) : null;
+
+        if ($dateError !== null) {
+            // Nothing is saved; the message is shown below.
+        } elseif ($row && $action === 'watch') {
+            // Saved as noon, so a small time zone difference can't move it to another day.
+            $pdo->prepare("UPDATE group_titles SET status = 'watched', watched_at = ? WHERE group_title_id = ?")
+                ->execute([$_POST['watched_on'] . ' 12:00:00', $groupTitleId]);
         } elseif ($row) {
             // remove - votes cascade via the FK; the titles catalog row is untouched.
             $pdo->prepare('DELETE FROM group_titles WHERE group_title_id = ?')->execute([$groupTitleId]);
@@ -72,6 +79,13 @@ if ($action === 'watch' || $action === 'remove') {
         error_log('owner_action.php: ' . $ex->getMessage());
         flash("Sorry, that couldn't be saved. Please try again.", 'warn');
         header('Location: groups.php');
+        exit;
+    }
+
+    if ($dateError !== null) {
+        // Back to the same open step, to choose again.
+        flash($dateError, 'warn');
+        header('Location: group.php?id=' . (int) $row['group_id'] . '&confirm_watch=' . $groupTitleId);
         exit;
     }
 

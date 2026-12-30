@@ -51,7 +51,7 @@ test('a card shows the details we have, and leaves out what we do not', async ({
     "Tonight's pick", 'TV show · 2021 · Comedy', 'Added by sam', 'Why watch it: Everyone laughed <b>a lot</b>']);
   await expect(card(page, 'Bare').locator('h3')).toHaveText('Bare <i>x</i>'); // HTML is shown as text
   await expect(card(page, 'Bare').locator('.queue-info p')).toHaveText(['Movie', 'Added by sam']);
-  await expect(page.locator('.watched-list li')).toContainText('Movie · 1999 · Comedy · Watched Jan 2, 2026 8:00 PM · Added by sam');
+  await expect(page.locator('.watched-list li')).toContainText('Movie · 1999 · Comedy · Watched Jan 2, 2026 · Added by sam');
   expect(await voteCounts(page.locator('.watched-list li'))).toBe('0/0');
 
   await page.goto('/group.php?id=1');
@@ -88,13 +88,13 @@ test('no sideways scrolling from 320 to 1280px, and buttons are at least 44px on
   const groupId = await setup(page, [[long, { genre: 'Comedy' }, 'r'.repeat(120)], ['Short'], [`${long}2`, {}, null, 'watched']]);
   await page.goto(`/group.php?id=${groupId}`);
   const id = await card(page, 'Short').locator('input[name="group_title_id"]').first().inputValue();
-  for (const url of [`/group.php?id=${groupId}`, `/group.php?id=${groupId}&confirm_newcode=1`, `/group.php?id=${groupId}&confirm_remove=${id}`]) {
+  for (const url of [`/group.php?id=${groupId}`, `/group.php?id=${groupId}&confirm_newcode=1`, `/group.php?id=${groupId}&confirm_remove=${id}`, `/group.php?id=${groupId}&confirm_watch=${id}`]) {
     await page.goto(url);
     for (const width of [320, 375, 640, 768, 860, 861, 1024, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       expect(await overflow(page), `${url} at ${width}`).toBeLessThanOrEqual(0);
       if (width > 375) { continue; }
-      for (const control of await page.locator('main a:visible, main button:visible').all()) {
+      for (const control of await page.locator('main a:visible, main button:visible, main input:visible').all()) {
         const box = await control.boundingBox();
         expect(Math.min(box.width, box.height), await control.innerText()).toBeGreaterThanOrEqual(44);
       }
@@ -122,6 +122,9 @@ test('every action works with the keyboard alone, in reading order, and names it
   await page.keyboard.press('Enter');
   await expect(page.locator('.queue-card h3')).toHaveText(['Beta', 'Alpha']);
   await tabTo('Mark Beta as watched');
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'Beta')).toContainText('When did you watch it?');
+  await tabTo('Save the date for Beta');
   await page.keyboard.press('Enter');
   await expect(page.locator('.watched-list')).toContainText('Beta');
   await tabTo('Remove Alpha');

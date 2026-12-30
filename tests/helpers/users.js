@@ -47,4 +47,12 @@ async function voteCounts(scope) {
   return `${await read('up')}/${await read('down')}`;
 }
 
-module.exports = { voteCounts, uniqueUsername, login, createGroup, createdJoinCode };
+// Marks a title watched from its card on the group page: Watched, then Save. `date` is
+// YYYY-MM-DD; without it the date stays as filled in (today).
+async function markWatched(card, date) {
+  await card.getByRole('link', { name: /^Mark .* as watched$/ }).click();
+  if (date) { await card.locator('#watched_on').fill(date); }
+  await card.getByRole('button', { name: /^Save the date/ }).click();
+}
+
+module.exports = { markWatched, voteCounts, uniqueUsername, login, createGroup, createdJoinCode };

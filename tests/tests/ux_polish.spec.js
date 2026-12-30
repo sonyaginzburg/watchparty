@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { uniqueUsername, login, createGroup, createdJoinCode } = require('../helpers/users');
+const { uniqueUsername, login, createGroup, createdJoinCode, markWatched } = require('../helpers/users');
 const { queryTestDb, execTestDb } = require('../helpers/db');
 
 const flash = (page) => page.locator('.flash');
@@ -89,7 +89,7 @@ test.describe('one-time notices (flash)', () => {
     await addManualTitle(page, groupId, removeName);
 
     await page.goto(`/group.php?id=${groupId}`);
-    await page.locator('.queue-card', { hasText: watchName }).locator('button:has-text("Watched")').click();
+    await markWatched(page.locator('.queue-card', { hasText: watchName }));
     await expectShownOnce(page, `Marked ${watchName} as watched.`);
 
     await page.locator('.queue-card', { hasText: removeName }).locator('a:has-text("Remove")').click();

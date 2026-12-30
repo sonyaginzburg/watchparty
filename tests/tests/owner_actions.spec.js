@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { login, createGroup, createdJoinCode, voteCounts } = require('../helpers/users');
+const { login, createGroup, createdJoinCode, voteCounts, markWatched } = require('../helpers/users');
 const { queryTestDb, holdTestDb } = require('../helpers/db');
 
 // What any member can do in a group (owner_action.php). Creates a brand-new group
@@ -77,7 +77,7 @@ test('marking a title watched: leaves the queue, appears in Watched with a date 
   let titles = await queueTable(page).locator('h3').allInnerTexts();
   expect(titles).toEqual([nameC, nameB, nameA]);
 
-  await rowFor(page, idB).locator('button:has-text("Watched")').click();
+  await markWatched(rowFor(page, idB));
   await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
   await expect(page.locator('.flash.notice-success')).toHaveText(`Marked ${nameB} as watched.`);
 
@@ -91,7 +91,7 @@ test('marking a title watched: leaves the queue, appears in Watched with a date 
   await page.setViewportSize({ width: 375, height: 700 });
   const thumbs = await page.locator('.vote-icon').evaluateAll((icons) => icons.map((i) => i.getBoundingClientRect().width));
   expect(new Set(thumbs)).toEqual(new Set([22])); // not squeezed on a phone
-  await expect(watchedRow).toContainText(/\d{1,2}:\d{2}\s?(AM|PM)/); // a watched date/time was recorded
+  await expect(watchedRow).toContainText(/Watched [A-Z][a-z]{2} \d{1,2}, \d{4} · /); // a date, no time
 });
 
 test('removing a title: the row and its votes are gone, but the title still exists in the catalog', async ({ page }) => {
@@ -152,7 +152,7 @@ test.describe('all members are equal', () => {
 
     await login(page, 'jordan', 'movienight');
     await page.goto(`/group.php?id=${groupId}`);
-    await rowFor(page, watchId).locator('button:has-text("Watched")').click();
+    await markWatched(rowFor(page, watchId));
     await expect(page.locator('.flash.notice-success')).toHaveText(`Marked ${watchName} as watched.`);
     await expect(watchedTable(page)).toContainText(watchName);
 
@@ -212,7 +212,7 @@ test('people not in the group, or who just left it, get 403 for every action; no
   for (const [username, password] of [['jordan', 'movienight'], ['maya', 'watchparty123']]) {
     await login(page, username, password);
     const csrf = await getCsrf(page);
-    const target = { csrf, group_title_id: String(titleId) };
+    const target = { csrf, watched_on: '2026-01-02', group_title_id: String(titleId) };
     for (const form of [
       { ...target, action: 'watch' }, { ...target, action: 'remove' },
       { ...target, action: 'watch', group_id: String(groupId) }, { ...target, action: 'remove', group_id: String(groupId) },
@@ -241,17 +241,17 @@ test.describe('two members act on the same title', () => {
     test(`${first}, then ${second} from a page that is out of date: a friendly message`, async ({ page, browser }) => {
       const { groupId } = await setupGroup(page, `Twice ${Date.now()}`); // page is jordan
       const titleId = await addTitle(page, groupId, `Twice Title ${Date.now()}`);
-      await page.goto(`/group.php?id=${groupId}${second === 'remove' ? `&confirm_remove=${titleId}` : ''}`);
+      await page.goto(`/group.php?id=${groupId}&confirm_${second}=${titleId}`);
 
       const other = await (await browser.newContext()).newPage();
       await login(other, 'sam', 'popcorn42');
       const csrf = await getCsrf(other);
-      await other.request.post('/owner_action.php', { form: { csrf, action: first, group_title_id: String(titleId) } });
+      await other.request.post('/owner_action.php', { form: { csrf, action: first, watched_on: '2026-01-02', group_title_id: String(titleId) } });
       await other.context().close();
       const saved = () => queryTestDb(`SELECT status, watched_at FROM group_titles WHERE group_title_id = ${titleId}`);
       const before = saved();
 
-      await page.click(second === 'remove' ? 'button:has-text("Yes, remove")' : 'button:has-text("Watched")');
+      await page.click(second === 'remove' ? 'button:has-text("Yes, remove")' : 'button:has-text("Save")');
       await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
       await expect(page.locator('.flash.notice-warn')).toHaveText(HANDLED);
       expect(saved()).toEqual(before);
@@ -271,7 +271,7 @@ test.describe('two members act on the same title', () => {
       }
       const finished = await holdTestDb(`SELECT group_title_id FROM group_titles WHERE group_title_id = ${titleId} FOR UPDATE`);
       const answers = await Promise.all(people.map(async ({ p, csrf }, i) => (await p.request.post('/owner_action.php', {
-        form: { csrf, action: actions[i], group_title_id: String(titleId), group_id: String(groupId) },
+        form: { csrf, action: actions[i], watched_on: '2026-01-02', group_title_id: String(titleId), group_id: String(groupId) },
       })).text()));
       await finished();
       expect(answers.filter((html) => html.includes(HANDLED))).toHaveLength(1);
@@ -290,7 +290,7 @@ test('a vote on a watched entry is rejected and the votes do not change', async 
 
   await page.goto(`/group.php?id=${groupId}`);
   await voteUp(page, titleName); // 1 up
-  await rowFor(page, titleId).locator('button:has-text("Watched")').click(); // frozen at 1
+  await markWatched(rowFor(page, titleId)); // frozen at 1
 
   const csrf = await getCsrf(page);
   const response = await page.request.post('/vote.php', {
@@ -315,7 +315,7 @@ for (const [what, action] of [['removed', 'remove'], ['marked watched', 'watch']
 
     await page.goto(`/group.php?id=${groupId}`); // jordan still sees the title
     const csrf = await getCsrf(other);
-    await other.request.post('/owner_action.php', { form: { csrf, action, group_title_id: String(titleId) } });
+    await other.request.post('/owner_action.php', { form: { csrf, action, watched_on: '2026-01-02', group_title_id: String(titleId) } });
     await voteUp(page, titleName);
 
     await expect(page).toHaveURL(new RegExp(`group\\.php\\?id=${groupId}$`));
@@ -370,7 +370,7 @@ test('adding a title that is already under Watched says so', async ({ page }) =>
   await expect(page.locator('.error-box li')).toHaveText("That title is already on this group's list.");
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, titleId).locator('button:has-text("Watched")').click();
+  await markWatched(rowFor(page, titleId));
   await addAgain();
   await expect(page.locator('.error-box li')).toHaveText("This group has already watched that title. It's under Watched on the group page.");
   expect(queryTestDb(`SELECT group_title_id FROM group_titles WHERE group_id = ${groupId}`)).toHaveLength(1);
@@ -384,7 +384,7 @@ test('removing an already-watched entry: a message, and it stays in Watched', as
   const titleId = await addTitle(page, groupId, titleName);
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, titleId).locator('button:has-text("Watched")').click();
+  await markWatched(rowFor(page, titleId));
 
   const csrf = await getCsrf(page);
   const response = await page.request.post('/owner_action.php', {
@@ -405,12 +405,12 @@ test('marking the same title watched twice leaves it watched once, with the orig
   const titleId = await addTitle(page, groupId, titleName);
 
   await page.goto(`/group.php?id=${groupId}`);
-  await rowFor(page, titleId).locator('button:has-text("Watched")').click();
+  await markWatched(rowFor(page, titleId));
   const firstText = await watchedTable(page).locator('li').filter({ hasText: titleName }).innerText();
 
   const csrf = await getCsrf(page);
   const response = await page.request.post('/owner_action.php', {
-    form: { csrf, action: 'watch', group_title_id: String(titleId), group_id: String(groupId) },
+    form: { csrf, action: 'watch', watched_on: '2026-01-02', group_title_id: String(titleId), group_id: String(groupId) },
   });
   expect(await response.text()).toContain(HANDLED);
 
@@ -429,8 +429,8 @@ test.describe('owner_action.php rejects bad requests the same way vote.php does'
     const titleId = await addTitle(page, groupId, titleName);
 
     for (const form of [
-      { action: 'watch', group_title_id: String(titleId) }, // no csrf at all
-      { csrf: 'not-the-real-token', action: 'watch', group_title_id: String(titleId) },
+      { action: 'watch', watched_on: '2026-01-02', group_title_id: String(titleId) }, // no csrf at all
+      { csrf: 'not-the-real-token', action: 'watch', watched_on: '2026-01-02', group_title_id: String(titleId) },
       { csrf: 'not-the-real-token', action: 'remove', group_title_id: String(titleId) },
       { csrf: 'not-the-real-token', action: 'new_code', group_id: String(groupId) },
     ]) {

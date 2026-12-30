@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { uniqueUsername, login, createGroup, createdJoinCode, voteCounts } = require('../helpers/users');
+const { uniqueUsername, login, createGroup, createdJoinCode, voteCounts, markWatched } = require('../helpers/users');
 const { queryTestDb, execTestDb } = require('../helpers/db');
 
 const PASSWORD = 'popcorn42';
@@ -139,7 +139,7 @@ test('the person who created the group leaves: same page as anyone, nobody is pr
     await login(page, user.username, PASSWORD);
     await page.goto(`/group.php?id=${groupId}`);
     await expect(page.locator('a:has-text("Get a new code")')).toBeVisible();
-    await page.locator('button:has-text("Watched")').first().click();
+    await markWatched(page.locator('.queue-card').first());
     await expect(page.locator('.flash.notice-success')).toContainText('as watched.');
   }
 
