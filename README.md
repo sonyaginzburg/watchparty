@@ -36,6 +36,9 @@ The group page (`group.php`) shows the queue as one card per title, the top one 
 and the watched titles in a quieter list below. Its posters use the same `posterBox()` function as the
 home page (in `queue_rank.php`).
 
+**All titles** (`titles_all.php`) lists every title added to any group. Its "Your groups" column shows only
+groups you are in; that query starts from your own memberships, so other groups are never read.
+
 The site's two fonts are in `fonts/`, with their licenses.
 
 ## TMDB

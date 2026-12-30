@@ -2554,3 +2554,44 @@ main:has(.page .narrow) .flash-area {
 .site-nav .collapse-button:focus-visible {
   outline-color: var(--butter);
 }
+
+/* ---------- All titles: which of my groups have each title (titles_all.php) ---------- */
+.title-groups {
+  list-style: none;
+  min-width: 9rem;
+  margin: 0;
+  padding: 0;
+}
+
+.title-groups a {
+  overflow-wrap: anywhere;       /* group names can be 50 characters without a space */
+}
+
+.title-groups span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Phones: Title and Your groups fit side by side; the rest is a sideways scroll away. */
+@media (max-width: 640px) {
+  .titles-table td:first-child {
+    min-width: 7.5rem;           /* room for a word like "Everywhere" */
+    max-width: 8.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .title-groups {
+    min-width: 0;
+    width: 8.5rem;
+  }
+
+  .title-groups i {
+    display: none;               /* the status is on its own line here, so no dot before it */
+  }
+
+  .title-groups a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

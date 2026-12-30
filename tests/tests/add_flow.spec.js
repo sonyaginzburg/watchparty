@@ -205,7 +205,7 @@ test.describe('titles_all.php', () => {
     await page.goto('/titles_all.php');
 
     const headers = await page.locator('.titles-table thead th').allTextContents();
-    expect(headers).toEqual(['Title', 'Type', 'Year', 'Genre', 'Streaming on']);
+    expect(headers).toEqual(['Title', 'Your groups', 'Type', 'Year', 'Genre', 'Streaming on']);
 
     const names = await page.locator('.titles-table tbody tr td:first-child').allTextContents();
     expect(names.filter((n) => n === t.shared)).toHaveLength(1);
@@ -223,17 +223,16 @@ test.describe('titles_all.php', () => {
     expect(names).toEqual(sorted);
 
     const sharedRow = page.locator('.titles-table tbody tr', { hasText: t.shared });
-    expect(await sharedRow.locator('td').allTextContents()).toEqual([t.shared, 'Movie', '2011', 'Comedy', '-']);
+    expect((await sharedRow.locator('td').allTextContents()).map((s) => s.trim())).toEqual([t.shared, '-', 'Movie', '2011', 'Comedy', '-']);
     const zebraRow = page.locator('.titles-table tbody tr', { hasText: t.last });
-    expect(await zebraRow.locator('td').allTextContents()).toEqual([t.last, 'Movie', '-', '-', '-']);
+    expect((await zebraRow.locator('td').allTextContents()).map((s) => s.trim())).toEqual([t.last, '-', 'Movie', '-', '-', '-']);
 
-    // Never group names, member names, or notes.
+    // Never names of groups jordan is not in, member names, or notes.
     const main = page.locator('main');
     await expect(main).not.toContainText(groupName);
     await expect(main).not.toContainText('Flow Other Group');
     await expect(main).not.toContainText(note);
     await expect(page.locator('.titles-table')).not.toContainText('sam');
-    await expect(page.locator('.titles-table')).not.toContainText('Friday Movie Night');
 
     // Description and count = distinct titles that are on at least one list.
     const expected = queryTestDb(
