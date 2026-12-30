@@ -85,6 +85,8 @@ test.describe('upgrade_demo_posters.sql', () => {
 });
 
 test('the demo group shows posters, not boxes, on the home page', async ({ page, context }) => {
+  // A local picture answers for TMDB: a poster that doesn't load would remove itself.
+  await page.route('https://image.tmdb.org/**', (route) => route.fulfill({ path: require('path').resolve(__dirname, '..', '..', 'logo.png') }));
   await login(page, 'maya', 'watchparty123');
   await context.addCookies([{ name: 'last_group', value: '1', domain: '127.0.0.1', path: '/' }]);
   await page.goto('/index.php');
@@ -92,7 +94,7 @@ test('the demo group shows posters, not boxes, on the home page', async ({ page,
   await expect(page.locator('#ticket img')).toHaveAttribute('src', src('demo-one'));
   for (const [title, file] of [['Parasite', 'demo-one'], ['Everything Everywhere All at Once', 'demo-two'], ['Severance', 'demo-three']]) {
     const card = page.locator('.demo-card', { hasText: title });
-    await expect(card.locator('img.demo-poster')).toHaveAttribute('src', src(file));
-    await expect(card.locator('.no-poster')).toHaveCount(0);
+    await expect(card.locator('.demo-poster img')).toHaveAttribute('src', src(file));
+    await expect(card.locator('.demo-poster img')).toBeVisible(); // it covers the box with the title
   }
 });

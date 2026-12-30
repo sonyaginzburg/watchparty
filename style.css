@@ -2111,13 +2111,18 @@ main:has(.page .narrow) .flash-area {
   border-radius: 8px;
 }
 
+.vote-number,
+.vote-btn .vote-icon,
+.vote-count .vote-icon {
+  flex: none;                    /* never squeezed in a narrow table column */
+}
+
 .vote-count.is-active .vote-icon {
   fill: currentColor;
 }
 
 .demo-foot .vote-counts,
 .ticket-votes .vote-counts {
-  margin-left: -.5rem;           /* lines the first thumb up with the text above it */
   font-size: 1.15rem;
 }
 
@@ -2144,4 +2149,10 @@ main:has(.page .narrow) .flash-area {
   min-height: 44px;
   color: #fff;
   font-weight: 600;
+}
+
+/* A long group name without spaces breaks instead of making a phone scroll sideways. */
+.group-header h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

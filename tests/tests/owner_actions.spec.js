@@ -87,6 +87,9 @@ test('owner marks a title watched: leaves the queue, appears in Watched with a d
   expect(await voteCounts(watchedRow)).toBe('1/0'); // B's final votes
   await expect(watchedRow.locator('.vote-count.vote-up')).toHaveClass(/is-active/); // sam's own
   await expect(watchedRow.locator('button')).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 700 });
+  const thumbs = await page.locator('.vote-icon').evaluateAll((icons) => icons.map((i) => i.getBoundingClientRect().width));
+  expect(new Set(thumbs)).toEqual(new Set([22])); // not squeezed on a phone
   await expect(watchedRow).toContainText(/\d{1,2}:\d{2}\s?(AM|PM)/); // a watched date/time was recorded
 });
 
