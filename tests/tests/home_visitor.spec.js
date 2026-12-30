@@ -1,9 +1,15 @@
 // The logged-out home page (home_visitor.php). Nothing here waits for an
-// animation or for the slideshow to move on by itself.
+// animation or for the slideshow to move on by itself. It uses the server without a
+// TMDB token, so the queue shows the three backup titles; popular_movies.spec.js
+// covers the list from TMDB.
+const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { test, expect } = require('@playwright/test');
 const { login } = require('../helpers/users');
+const { file: cacheFile } = require('../helpers/movie_cache');
+
+test.use({ baseURL: 'http://127.0.0.1:8083' });
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 const PHP_EXE = 'C:\\xampp\\php\\php.exe';
@@ -13,18 +19,26 @@ const scores = (page) => page.locator('.demo-score').allTextContents();
 const up = (page, title) => page.getByRole('button', { name: `Vote up for ${title}`, exact: true });
 const down = (page, title) => page.getByRole('button', { name: `Vote down for ${title}`, exact: true });
 
-const START = ['Midnight Orbit', 'The Lighthouse Heist', 'Cactus Summer'];
+const START = ['Parasite', 'Everything Everywhere All at Once', 'Severance'];
+const POSTERS = ['/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg', '/u68AjlvlutfEIcpmbYpKcdi09ut.jpg', '/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg'];
+const posterUrl = (posterPath) => `https://image.tmdb.org/t/p/w342${posterPath}`;
+
+// Posters are hotlinked from TMDB: answer with a local picture instead.
+test.beforeEach(async ({ page }) => {
+  await page.route('https://image.tmdb.org/**', (route) => route.fulfill({ path: path.join(PROJECT_ROOT, 'logo.png') }));
+});
 
 // The ticket in the hero must always show the top card.
-async function expectTicketMatchesTop(page, title, genre, score, poster) {
+async function expectTicketMatchesTop(page, title, meta, score, poster) {
   const top = page.locator('.demo-card').first();
   await expect(top).toHaveClass(/is-top/);
   await expect(page.locator('.demo-card.is-top')).toHaveCount(1);
   await expect(top.locator('.demo-title')).toHaveText(title);
   await expect(page.locator('.ticket-title')).toHaveText(title);
-  await expect(page.locator('.ticket-meta')).toHaveText(`Movie · ${genre}`);
+  await expect(page.locator('.ticket-meta')).toHaveText(meta);
   await expect(page.locator('.ticket-score')).toHaveText(score);
-  await expect(page.locator('.ticket-poster')).toHaveAttribute('src', `images/demo-posters/${poster}.svg`);
+  await expect(page.locator('.ticket-poster')).toHaveText(title); // the box under the poster
+  await expect(page.locator('.ticket-poster img')).toHaveAttribute('src', posterUrl(poster));
 }
 
 test.describe('content', () => {
@@ -41,22 +55,53 @@ test.describe('content', () => {
       'What movie night looks like', "Three steps to tonight's pick", 'Movie night is waiting.']);
   });
 
-  test('the example queue and the ticket start out matching, and every poster loads', async ({ page }) => {
+  test('the backup titles and the ticket start out matching, with the poster paths from sample_data.sql', async ({ page }) => {
     await page.goto('/index.php');
     expect(await order(page)).toEqual(START);
     expect(await scores(page)).toEqual(['+2', '+2', '0']);
     await expect(page.locator('.demo-rank')).toHaveText(["Tonight's pick", '#2', '#3']);
-    await expectTicketMatchesTop(page, 'Midnight Orbit', 'Sci-Fi', '+2', 'orbit');
+    await expectTicketMatchesTop(page, 'Parasite', 'Movie · Thriller', '+2', POSTERS[0]);
     await expect(page.locator('#ticket button')).toHaveCount(0); // no voting on the ticket
-    const widths = await page.locator('main img').evaluateAll((imgs) => imgs.map((i) => i.naturalWidth));
-    expect(widths).toHaveLength(4);
-    expect(widths.every((w) => w > 0)).toBe(true);
+    await expect(page.locator('.demo-meta')).toHaveText(['Movie · Thriller', 'Movie · Sci-Fi', 'TV show · Thriller']);
+    const srcs = await page.locator('.demo-poster img').evaluateAll((imgs) => imgs.map((i) => i.getAttribute('src')));
+    expect(srcs).toEqual(POSTERS.map(posterUrl));
+    const sample = fs.readFileSync(path.join(PROJECT_ROOT, 'sample_data.sql'), 'utf8').split(/\r?\n/);
+    for (const [i, title] of START.entries()) {
+      expect(sample.find((line) => line.includes(`'${title}'`))).toContain(`'${POSTERS[i]}'`);
+    }
+  });
+
+  test('a poster that does not load leaves the box with the title; one that loads covers it', async ({ page }) => {
+    const posters = page.locator('.poster-box img');
+    await page.goto('/index.php', { waitUntil: 'networkidle' });
+    await expect(posters).toHaveCount(4);
+    const covers = await posters.evaluateAll((imgs) => imgs.map((img) => img.naturalWidth > 0
+      && img.offsetWidth === img.parentElement.offsetWidth && img.offsetHeight === img.parentElement.offsetHeight));
+    expect(covers).toEqual([true, true, true, true]);
+
+    await page.unroute('https://image.tmdb.org/**'); // now they fail: the test browser cannot reach that server
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(posters).toHaveCount(0);            // no broken-image icon, only the title
+    await expect(page.locator('.demo-poster')).toHaveText(START);
+    for (const box of await page.locator('.poster-box > span').all()) { await expect(box).toBeVisible(); }
+
+    // Voting moves the title box to the ticket, without asking for the missing poster again.
+    const sent = [];
+    page.on('request', (r) => sent.push(r.url()));
+    await up(page, START[1]).click();
+    await expect(page.locator('.ticket-poster')).toHaveText(START[1]);
+    await expect(page.locator('.ticket-poster img')).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    expect(sent).toEqual([]);
   });
 
   test('visitors never touch the database: the page works with a database that does not exist', async () => {
     const run = spawnSync(PHP_EXE, ['index.php'], {
       cwd: PROJECT_ROOT, encoding: 'utf8',
-      env: { ...process.env, WATCHPARTY_DB: 'watchparty_test_does_not_exist' },
+      env: {
+        ...process.env, WATCHPARTY_DB: 'watchparty_test_does_not_exist',
+        WATCHPARTY_TMDB_TOKEN: '', WATCHPARTY_MOVIE_CACHE: cacheFile('no-database'),
+      },
     });
     expect(run.status).toBe(0);
     expect(run.stdout).toContain('We just solved your indecisiveness.');
@@ -73,27 +118,27 @@ test.describe('content', () => {
 test.describe('trying the votes', () => {
   test('a vote reorders the queue and updates the ticket', async ({ page }) => {
     await page.goto('/index.php');
-    await up(page, 'The Lighthouse Heist').click();
-    expect(await order(page)).toEqual(['The Lighthouse Heist', 'Midnight Orbit', 'Cactus Summer']);
+    await up(page, 'Everything Everywhere All at Once').click();
+    expect(await order(page)).toEqual(['Everything Everywhere All at Once', 'Parasite', 'Severance']);
     expect(await scores(page)).toEqual(['+3', '+2', '0']);
     await expect(page.locator('.demo-rank')).toHaveText(["Tonight's pick", '#2', '#3']);
-    await expect(up(page, 'The Lighthouse Heist')).toHaveAttribute('aria-pressed', 'true');
-    await expectTicketMatchesTop(page, 'The Lighthouse Heist', 'Thriller', '+3', 'lighthouse');
-    await expect(page.locator('#demo-status')).toHaveText('The Lighthouse Heist: +3, number 1 in the queue.');
-    await expect(up(page, 'The Lighthouse Heist')).toBeFocused(); // the card moved, the focus stayed
+    await expect(up(page, 'Everything Everywhere All at Once')).toHaveAttribute('aria-pressed', 'true');
+    await expectTicketMatchesTop(page, 'Everything Everywhere All at Once', 'Movie · Sci-Fi', '+3', POSTERS[1]);
+    await expect(page.locator('#demo-status')).toHaveText('Everything Everywhere All at Once: +3, number 1 in the queue.');
+    await expect(up(page, 'Everything Everywhere All at Once')).toBeFocused(); // the card moved, the focus stayed
   });
 
   test('clicking the same vote again clears it; the other thumb replaces it', async ({ page }) => {
     await page.goto('/index.php');
-    const [plus, minus] = [up(page, 'Midnight Orbit'), down(page, 'Midnight Orbit')];
+    const [plus, minus] = [up(page, 'Parasite'), down(page, 'Parasite')];
 
     await minus.click();
-    expect(await order(page)).toEqual(['The Lighthouse Heist', 'Midnight Orbit', 'Cactus Summer']);
+    expect(await order(page)).toEqual(['Everything Everywhere All at Once', 'Parasite', 'Severance']);
     await minus.click();                       // cleared: the tie goes back to the original order
     expect(await order(page)).toEqual(START);
     expect(await scores(page)).toEqual(['+2', '+2', '0']);
     await expect(minus).toHaveAttribute('aria-pressed', 'false');
-    await expectTicketMatchesTop(page, 'Midnight Orbit', 'Sci-Fi', '+2', 'orbit');
+    await expectTicketMatchesTop(page, 'Parasite', 'Movie · Thriller', '+2', POSTERS[0]);
 
     await plus.click();
     expect(await scores(page)).toEqual(['+3', '+2', '0']);
@@ -105,7 +150,7 @@ test.describe('trying the votes', () => {
 
   test('a negative score, and the keyboard works', async ({ page }) => {
     await page.goto('/index.php');
-    await down(page, 'Cactus Summer').focus();
+    await down(page, 'Severance').focus();
     await page.keyboard.press('Enter');
     expect(await scores(page)).toEqual(['+2', '+2', '-1']);
     await page.keyboard.press('Space');
@@ -119,7 +164,7 @@ test.describe('trying the votes', () => {
     page.on('request', (r) => sent.push(`${r.method()} ${r.url()}`));
 
     for (const title of START) { await up(page, title).click(); }
-    await down(page, 'Midnight Orbit').click();
+    await down(page, 'Parasite').click();
     await page.waitForLoadState('networkidle');
 
     expect(sent).toEqual([]);

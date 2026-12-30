@@ -1,5 +1,6 @@
 const path = require('path');
 const { defineConfig } = require('@playwright/test');
+const { SERVER_CACHES } = require('./helpers/movie_cache');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const TESTS_ROOT = __dirname;
@@ -27,6 +28,7 @@ module.exports = defineConfig({
         WATCHPARTY_DB: 'watchparty_test',
         WATCHPARTY_TMDB_BASE: 'http://127.0.0.1:8082',
         WATCHPARTY_TMDB_TOKEN: 'dummy-test-token-123',
+        WATCHPARTY_MOVIE_CACHE: SERVER_CACHES[8081],
         WATCHPARTY_MAIL_OFF: '1', // contact.php saves messages but never sends real email
       },
     },
@@ -43,7 +45,7 @@ module.exports = defineConfig({
     },
     {
       // A second app server with no TMDB token configured at all, used only
-      // by the "missing token shows the fallback" test. Separate port/process
+      // by the tests for a missing token (search, and the logged-out home page's backup titles). Separate port/process
       // because the token is fixed for the lifetime of a webServer entry.
       command: '"C:\\xampp\\php\\php.exe" -S 127.0.0.1:8083',
       cwd: PROJECT_ROOT,
@@ -53,6 +55,7 @@ module.exports = defineConfig({
       env: {
         WATCHPARTY_DB: 'watchparty_test',
         WATCHPARTY_TMDB_TOKEN: '',
+        WATCHPARTY_MOVIE_CACHE: SERVER_CACHES[8083],
         // Defense in depth: even if the empty-token handling ever regresses,
         // this still can't reach the real TMDB - it would hit our fake server.
         WATCHPARTY_TMDB_BASE: 'http://127.0.0.1:8082',

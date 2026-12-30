@@ -1,20 +1,44 @@
 <?php
 // The logged-out home page. index.php includes this file for visitors only.
-// Everything here is fixed text and invented example movies: no database, no TMDB.
+// It never opens the database. The example movies come from popular_movies.php.
 if (!function_exists('e')) {          // opened directly instead of through index.php
     header('Location: index.php');
     exit;
 }
 
-// The example queue, best first. The ticket in the hero shows the first one, and
-// the script at the bottom keeps the two in step while a visitor tries the votes.
-$demoMovies = [
-    ['title' => 'Midnight Orbit',       'genre' => 'Sci-Fi',   'score' => 2, 'poster' => 'images/demo-posters/orbit.svg'],
-    ['title' => 'The Lighthouse Heist', 'genre' => 'Thriller', 'score' => 2, 'poster' => 'images/demo-posters/lighthouse.svg'],
-    ['title' => 'Cactus Summer',        'genre' => 'Comedy',   'score' => 0, 'poster' => 'images/demo-posters/cactus.svg'],
-];
-$tonight = $demoMovies[0];
+require 'tmdb.php';
+require 'popular_movies.php';
 
+// The example queue, best first. The scores are made up. The ticket in the hero shows
+// the first title, and the script at the bottom keeps the two in step while a visitor
+// tries the votes.
+$demoTitles = [];
+foreach (popularMovies() as $i => $movie) {
+    $demoTitles[] = $movie + ['type' => 'Movie', 'score' => [2, 2, 1, 1, 0][$i]];
+}
+if (!$demoTitles) {
+    // Backup when there is no list from TMDB: the demo titles from sample_data.sql.
+    // Recheck these poster paths by May 30, 2027 (see README.md).
+    $demoTitles = [
+        ['title' => 'Parasite', 'type' => 'Movie', 'genre' => 'Thriller', 'score' => 2,
+         'poster_path' => '/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg'],
+        ['title' => 'Everything Everywhere All at Once', 'type' => 'Movie', 'genre' => 'Sci-Fi', 'score' => 2,
+         'poster_path' => '/u68AjlvlutfEIcpmbYpKcdi09ut.jpg'],
+        ['title' => 'Severance', 'type' => 'TV show', 'genre' => 'Thriller', 'score' => 0,
+         'poster_path' => '/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg'],
+    ];
+}
+$tonight = $demoTitles[0];
+
+function demoMeta($title) {
+    return $title['type'] . ($title['genre'] ? ' · ' . $title['genre'] : '');
+}
+// A box with the title in it, and the poster on top. A poster that doesn't load removes
+// itself (onerror), so the box is what you see. Screen readers skip it: the title is printed beside it.
+function demoPoster($title, $class) {
+    return '<span class="' . $class . ' no-poster poster-box" aria-hidden="true"><span>' . e($title['title']) . '</span>'
+         . '<img src="https://image.tmdb.org/t/p/w342' . e($title['poster_path']) . '" alt="" onerror="this.remove()"></span>';
+}
 function demoScore($score) {
     return ($score > 0 ? '+' : '') . $score;
 }
@@ -30,7 +54,7 @@ $extraHead = '<script src="responsiveslides.min.js"></script>';
 include 'header.php';
 ?>
 
-<section class="v-hero">
+<section class="v-hero m-home">
   <div class="wrap v-hero-grid">
     <div>
       <p class="v-kicker">For friends, roommates and family</p>
@@ -43,18 +67,18 @@ include 'header.php';
     </div>
 
     <div class="ticket" id="ticket">
-      <img class="ticket-poster" src="<?php echo e($tonight['poster']); ?>" alt="" width="400" height="600">
+      <?php echo demoPoster($tonight, 'ticket-poster'); ?>
       <div class="ticket-info">
         <p class="ticket-label">Tonight's pick</p>
         <p class="ticket-title"><?php echo e($tonight['title']); ?></p>
-        <p class="ticket-meta">Movie &middot; <?php echo e($tonight['genre']); ?></p>
+        <p class="ticket-meta"><?php echo e(demoMeta($tonight)); ?></p>
         <p class="ticket-score"><?php echo e(demoScore($tonight['score'])); ?></p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="v-demo" aria-labelledby="demo-heading">
+<section class="v-demo m-home" aria-labelledby="demo-heading">
   <div class="wrap">
     <h2 id="demo-heading">What movie night looks like</h2>
     <?php /* The vote buttons only work with JavaScript, so they and this line stay hidden without it. */ ?>
@@ -62,14 +86,14 @@ include 'header.php';
 
     <div class="demo-panel">
       <h3>Friday Movie Night <span class="demo-panel-note">&middot; example group</span></h3>
-      <ol class="demo-queue" id="demo-queue">
-        <?php foreach ($demoMovies as $i => $movie): ?>
+      <ol class="demo-queue<?php echo (count($demoTitles) === 3) ? ' demo-queue-three' : ''; ?>" id="demo-queue">
+        <?php foreach ($demoTitles as $i => $movie): ?>
           <li class="demo-card<?php echo ($i === 0) ? ' is-top' : ''; ?>" data-score="<?php echo (int) $movie['score']; ?>">
             <p class="demo-rank"><?php echo ($i === 0) ? "Tonight's pick" : '#' . ($i + 1); ?></p>
-            <img class="demo-poster" src="<?php echo e($movie['poster']); ?>" alt="" width="400" height="600">
+            <?php echo demoPoster($movie, 'demo-poster'); ?>
             <div class="demo-info">
               <h4 class="demo-title"><?php echo e($movie['title']); ?></h4>
-              <p class="demo-meta">Movie &middot; <?php echo e($movie['genre']); ?></p>
+              <p class="demo-meta"><?php echo e(demoMeta($movie)); ?></p>
             </div>
             <div class="demo-foot">
               <span class="demo-score"><?php echo e(demoScore($movie['score'])); ?></span>
@@ -147,7 +171,7 @@ $(function () {
 
     // The ticket always shows the top card.
     var $top = $(sorted[0]), $ticket = $('#ticket');
-    $ticket.find('.ticket-poster').attr('src', $top.find('.demo-poster').attr('src'));
+    $ticket.find('.ticket-poster').empty().append($top.find('.demo-poster').contents().clone());
     $ticket.find('.ticket-title').text($top.find('.demo-title').text());
     $ticket.find('.ticket-meta').text($top.find('.demo-meta').text());
     $ticket.find('.ticket-score').text($top.find('.demo-score').text());

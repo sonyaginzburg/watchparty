@@ -1942,3 +1942,30 @@ main:has(.page .narrow) .flash-area {
     font-size: .75rem;
   }
 }
+
+/* ---------- Logged-out home page: real posters (home_visitor.php) ---------- */
+/* The poster covers a box with the title in it, which shows if the poster doesn't load. */
+.poster-box {
+  position: relative;
+  overflow: hidden;
+}
+
+.poster-box img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (min-width: 641px) {
+  .v-demo .demo-queue-three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* The vote buttons are on light cards, so they keep the dark focus outline. */
+.m-home .demo-votes .vote-btn:focus-visible {
+  outline-color: var(--ink);
+}

@@ -186,7 +186,8 @@ test.describe('top picks for a member', () => {
 test.describe('nothing to show yet', () => {
   test('logged out: none of the members page (see home_visitor.spec.js)', async ({ page }) => {
     await page.goto('/index.php');
-    await expect(page.locator('.m-home, #top-picks-heading')).toHaveCount(0);
+    await expect(page.locator('#top-picks-heading, a.demo-card, main a[href^="group.php"]')).toHaveCount(0);
+    await expect(page.locator('h1')).not.toContainText('what are we watching');
   });
 
   test('in no group: one button, to create or join one', async ({ page }) => {

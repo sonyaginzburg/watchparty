@@ -63,6 +63,23 @@ const ALL_OBSCURE_RESULTS = [
   movie(920003, 'Faint Humming', 0.8, 0),
 ];
 
+// /discover/movie, most popular first. Only 5 of these are usable, plus one too many.
+const poster = (name) => `/${name}.jpg`;
+const POPULAR_RESULTS = [
+  { id: 930001, title: 'Marmalade Comet', genre_ids: [878, 12], poster_path: poster('marmalade') },
+  { id: 930002, title: 'No Poster Parade', genre_ids: [35], poster_path: null },               // skipped
+  { id: 930003, title: 'The Quilted Volcano', genre_ids: [16, 35], poster_path: poster('quilted') },
+  { id: 930004, title: 'Invented Adult Feature', adult: true, genre_ids: [18], poster_path: poster('adult') }, // skipped
+  { id: 930005, title: 'Otters <b id="sneaky">& Sons</b>', genre_ids: [35], poster_path: poster('otters') },
+  { id: 930006, title: 'Sneaky Path', genre_ids: [35], poster_path: '../evil.jpg' },            // skipped
+  { id: 930007, title: 'Grandpa Submarine', genre_ids: [10751], poster_path: poster('grandpa') }, // Family: no match in our genres
+  { id: 930008, title: 'The Whistling Canyon and the Extraordinarily Long Way Home to Marshmallowtonshire', genre_ids: [28], poster_path: poster('canyon') },
+  { id: 930009, title: 'Sixth In Line', genre_ids: [18], poster_path: poster('sixth') },        // one too many
+];
+// Every discover request, so tests can check what was asked and how often. Tests put
+// a prefix of their own on the path: /few-..., /down-... and /slow-... change the answer.
+const discoverLog = [];
+
 // Details endpoints (/movie/:id and /tv/:id), the shape TMDB returns for one
 // title: full genre objects instead of genre_ids. All invented.
 const MOVIE_DETAILS = {
@@ -129,6 +146,25 @@ const server = http.createServer((req, res) => {
   if (parsed.pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('ok');
+    return;
+  }
+
+  if (parsed.pathname === '/discover-log') {
+    sendJson(res, 200, discoverLog.filter((r) => r.prefix === parsed.query.prefix));
+    return;
+  }
+
+  const discover = parsed.pathname.match(/^(?:\/([\w-]+))?\/discover\/movie$/);
+  if (discover) {
+    const prefix = discover[1] || '';
+    discoverLog.push({ prefix, query: parsed.query });
+    if (prefix.startsWith('down')) {
+      sendJson(res, 500, { status_message: 'Internal error (invented, for tests)' });
+    } else if (prefix.startsWith('slow')) {
+      setTimeout(() => sendJson(res, 200, { results: POPULAR_RESULTS }), 6000);
+    } else {
+      sendJson(res, 200, { results: prefix.startsWith('few') ? POPULAR_RESULTS.slice(0, 7) : POPULAR_RESULTS });
+    }
     return;
   }
 

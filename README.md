@@ -10,6 +10,19 @@ with an empty queue, you see a button for the next step instead.
 Logged out, you see `home_visitor.php`: an example queue with votes you can try (jQuery only,
 nothing is saved) and a three-step slideshow (ResponsiveSlides) with a Pause button. It never touches the database.
 
+The example queue shows 5 popular movies from US theaters, rated G to PG-13, with made-up scores.
+`popular_movies.php` gets them from TMDB at most once a day and saves them in
+`popular_movies.cache.json` (not committed, and blocked from the web by `.htaccess`). If TMDB doesn't
+answer within 2 seconds, the saved list is used until it is 7 days old, and TMDB is asked again after
+30 minutes. To get a new list right away, delete that file.
+
+With no usable list (or no TMDB token), the page shows Parasite, Everything Everywhere All at Once
+and Severance instead. **Recheck by May 30, 2027:** their poster paths are written in
+`home_visitor.php` and `sample_data.sql`, looked up on December 29, 2026, and TMDB data may be kept
+for at most 6 months. `tmdb_refresh_stale.php` updates the database but not these two files. Look the
+titles up again, change the paths in both files (and `tmdb_synced_at` in `sample_data.sql`), and
+write the next date here.
+
 The site's two fonts are in `fonts/`, with their licenses.
 
 ## TMDB
@@ -23,8 +36,8 @@ Movie and show search uses [TMDB](https://www.themoviedb.org/). The API read tok
   that an exact title match moves to the top. If nothing well known matches, everything TMDB
   found is shown with a note. "Show all results" (`search.php?all=1`) lists all of them (up to
   20); it counts toward the search rate limit like any search.
-- Searching (`search.php`) and adding a title picked from search (`add_title.php?tmdb_id=...`)
-  are the only pages that call TMDB. When a title is picked, the server fetches its details from
+- Pages that call TMDB: searching (`search.php`), adding a title picked from search
+  (`add_title.php?tmdb_id=...`), and the logged-out home page at most once a day (see above). When a title is picked, the server fetches its details from
   TMDB again (for the prefilled form and again on save), so only `tmdb_id` and `media_type` come
   from the browser.
 - TMDB titles are stored once in `titles`, keyed on (`media_type`, `tmdb_id`), and shared by

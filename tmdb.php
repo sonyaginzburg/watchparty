@@ -48,7 +48,8 @@ function tmdbIsPosterPathValid($posterPath) {
 
 // $httpStatus (optional, filled in by reference) lets a caller tell "TMDB
 // says this does not exist" (404) apart from "TMDB is down" (anything else).
-function tmdbRequest($path, array $query, &$httpStatus = null) {
+// $timeout: the most seconds to wait for the whole answer.
+function tmdbRequest($path, array $query, &$httpStatus = null, $timeout = 5) {
     $httpStatus = null;
     $creds = tmdbCredentials();
     if ($creds['token'] === '') {
@@ -60,8 +61,8 @@ function tmdbRequest($path, array $query, &$httpStatus = null) {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 3,
-        CURLOPT_TIMEOUT        => 5,
+        CURLOPT_CONNECTTIMEOUT => min(3, $timeout),
+        CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER     => [

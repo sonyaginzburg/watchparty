@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { SERVER_CACHES } = require('./helpers/movie_cache');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const MYSQL_EXE = 'C:\\xampp\\mysql\\bin\\mysql.exe';
@@ -54,6 +55,9 @@ function runSql(sql, label) {
 }
 
 module.exports = async function globalSetup() {
+  // Start without a saved list of popular movies (the test servers' files only).
+  for (const file of Object.values(SERVER_CACHES)) { fs.rmSync(file, { force: true }); }
+
   const schemaRaw = fs.readFileSync(path.join(PROJECT_ROOT, 'schema.sql'), 'utf8');
   const sampleRaw = fs.readFileSync(path.join(PROJECT_ROOT, 'sample_data.sql'), 'utf8');
 
