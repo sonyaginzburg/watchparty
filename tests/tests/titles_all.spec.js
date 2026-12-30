@@ -1,4 +1,5 @@
-// titles_all.php: the "Your groups" column, and that other people's groups never show.
+// titles_all.php ("My titles"): the "Your groups" column, and that titles and groups of
+// other people never show. privacy.spec.js covers the rest of the site.
 const { test, expect } = require('@playwright/test');
 const { login, uniqueUsername } = require('../helpers/users');
 const { execTestDb, queryTestDb } = require('../helpers/db');
@@ -43,8 +44,8 @@ test('one group, two groups (queued and watched, A to Z) and none; the links ope
   expect(await groupsOf(page, `Double ${t}`)).toEqual([
     ['Alpha <b>Club</b> · Watched', `group.php?id=${a}`], ['Beta Club · Queued', `group.php?id=${b}`]]);
   await expect(page.locator('.title-groups b')).toHaveCount(0); // HTML in a name is text
-  await expect(row(page, `Nowhere ${t}`)).toHaveCount(1); // still listed, as before
-  await expect(row(page, `Nowhere ${t}`).locator('td').nth(1)).toHaveText('-');
+  await expect(row(page, `Nowhere ${t}`)).toHaveCount(0); // only in someone else's group
+  await expect(page.locator('main p').first()).toHaveText('Every title in your groups, queued or watched (2 so far).');
 
   await row(page, `Double ${t}`).getByRole('link', { name: 'Beta Club' }).click();
   await expect(page.locator('h1')).toHaveText('Beta Club');
@@ -63,10 +64,10 @@ test("other people's groups never appear: not the name, id, link or number, also
   await login(page, me, 'popcorn42');
   await page.goto('/titles_all.php');
   expect(await groupsOf(page, shared)).toEqual([[`Mine ${t} · Queued`, `group.php?id=${mine}`]]);
-  // In three other groups, yet the row is the same as for a title in just one.
-  expect((await row(page, foreign).locator('td').allTextContents()).map((s) => s.trim())).toEqual([foreign, '-', 'Movie', '-', '-', '-']);
+  await expect(page.locator('.titles-table tbody tr')).toHaveCount(1);
   const html = await page.content();
   expect(html).not.toContain('Hidden');
+  expect(html).not.toContain(foreign);
   expect(html).not.toContain('Secret note');
   expect(html).not.toContain(other);
   // Their ids: not in any link (a bare number could be the title count or an image size).
@@ -82,7 +83,7 @@ test("other people's groups never appear: not the name, id, link or number, also
   expect(await page.content()).not.toContain(`Mine ${t}`);
 });
 
-test('a group I left is gone from the page; its titles stay listed', async ({ page }) => {
+test('a group I left is gone from the page, and so are its titles', async ({ page }) => {
   const [me, other] = [user('leaver'), user('stayer')];
   const t = Date.now();
   const g = group(`Left ${t}`, [other, me]);
@@ -95,8 +96,14 @@ test('a group I left is gone from the page; its titles stay listed', async ({ pa
   await page.click('button:has-text("Leave group")');
   await expect(page).toHaveURL(/groups\.php$/);
   await page.goto('/titles_all.php');
-  await expect(row(page, `Kept ${t}`).locator('td').nth(1)).toHaveText('-');
+  await expect(page.locator('main')).not.toContainText(`Kept ${t}`);
   await expect(page.locator('main')).not.toContainText(`Left ${t}`);
+  await expect(page.locator('main .empty-state')).toHaveText('No titles in your groups yet. Add a title');
+  await expect(page.locator('main').getByRole('link', { name: 'Add a title' })).toHaveAttribute('href', 'search.php');
+  // Nothing was deleted: the other member still sees it.
+  await login(page, other, 'popcorn42');
+  await page.goto('/titles_all.php');
+  await expect(row(page, `Kept ${t}`)).toHaveCount(1);
 });
 
 test('long names: no sideways scrolling of the page, and my groups are in sight on a phone', async ({ page }) => {

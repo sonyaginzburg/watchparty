@@ -1,7 +1,7 @@
 // Search is the main way to add a title: "Adding to: <group>" on search.php,
 // result buttons that name the group, a quiet manual-entry link, the group
-// page's main "Add a title" button, and the All titles page (title info only).
-// Menu changes (Titles = Find a title + All titles) are covered in menu.spec.js.
+// page's main "Add a title" button, and the My titles page (my groups' titles only).
+// Menu changes (Titles = Find a title + My titles) are covered in menu.spec.js.
 const { test, expect } = require('@playwright/test');
 const { uniqueUsername, login, createGroup } = require('../helpers/users');
 const { queryTestDb, execTestDb } = require('../helpers/db');
@@ -175,7 +175,7 @@ test.describe('group.php', () => {
 });
 
 test.describe('titles_all.php', () => {
-  test('distinct titles from group lists only, A-Z, title info only, with the description and count', async ({ page }) => {
+  test('distinct titles from my groups only, A-Z, with the description and count; nothing for someone else', async ({ page }) => {
     await login(page, 'sam', 'popcorn42');
     const stamp = Date.now();
     const groupName = `Flow Secret Group ${stamp}`;
@@ -189,20 +189,25 @@ test.describe('titles_all.php', () => {
       orphan: `Orphan Oboe ${stamp}`,      // in the catalog but on no list -> never listed
     };
     execTestDb(`
-      INSERT INTO titles (media_type, name, release_year, genre_id) VALUES ('movie', ${sql(t.shared)}, 2011, 3);
+      INSERT INTO titles (media_type, name, release_year) VALUES ('movie', ${sql(t.shared)}, 2011);
       SET @shared = LAST_INSERT_ID();
-      INSERT INTO group_titles (group_id, title_id, added_by, reason) VALUES (${groupA}, @shared, 3, ${sql(note)});
-      INSERT INTO group_titles (group_id, title_id, added_by) VALUES (${groupB}, @shared, 3);
-      INSERT INTO titles (media_type, name, release_year, genre_id) VALUES ('show', ${sql(t.watched)}, 2012, 5);
+      INSERT INTO group_titles (group_id, title_id, added_by, reason, genre_id) VALUES (${groupA}, @shared, 3, ${sql(note)}, 3);
+      INSERT INTO group_titles (group_id, title_id, added_by, genre_id) VALUES (${groupB}, @shared, 3, 3);
+      INSERT INTO titles (media_type, name, release_year) VALUES ('show', ${sql(t.watched)}, 2012);
       INSERT INTO group_titles (group_id, title_id, added_by, status, watched_at) VALUES (${groupA}, LAST_INSERT_ID(), 3, 'watched', NOW());
       INSERT INTO titles (media_type, name, release_year) VALUES ('movie', ${sql(t.last)}, NULL);
       INSERT INTO group_titles (group_id, title_id, added_by) VALUES (${groupB}, LAST_INSERT_ID(), 3);
       INSERT INTO titles (media_type, name) VALUES ('movie', ${sql(t.orphan)});
     `);
 
-    // Viewed by jordan, who is in neither group.
+    // jordan is in neither group, so none of it shows.
     await login(page, 'jordan', 'movienight');
     await page.goto('/titles_all.php');
+    for (const text of [...Object.values(t), groupName, 'Flow Other Group', note]) { await expect(page.locator('main')).not.toContainText(text); }
+
+    await login(page, 'sam', 'popcorn42');
+    await page.goto('/titles_all.php');
+    await expect(page.locator('h1')).toHaveText('My titles');
 
     const headers = await page.locator('.titles-table thead th').allTextContents();
     expect(headers).toEqual(['Title', 'Your groups', 'Type', 'Year', 'Genre', 'Streaming on']);
@@ -223,23 +228,20 @@ test.describe('titles_all.php', () => {
     expect(names).toEqual(sorted);
 
     const sharedRow = page.locator('.titles-table tbody tr', { hasText: t.shared });
-    expect((await sharedRow.locator('td').allTextContents()).map((s) => s.trim())).toEqual([t.shared, '-', 'Movie', '2011', 'Comedy', '-']);
+    expect((await sharedRow.locator('td').allTextContents()).map((s) => s.trim())).toEqual([t.shared, expect.stringContaining(groupName), 'Movie', '2011', 'Comedy', '-']);
     const zebraRow = page.locator('.titles-table tbody tr', { hasText: t.last });
-    expect((await zebraRow.locator('td').allTextContents()).map((s) => s.trim())).toEqual([t.last, '-', 'Movie', '-', '-', '-']);
+    expect((await zebraRow.locator('td').allTextContents()).map((s) => s.trim())).toEqual([t.last, expect.stringContaining('Flow Other Group'), 'Movie', '-', '-', '-']);
 
-    // Never names of groups jordan is not in, member names, or notes.
+    // Never notes.
     const main = page.locator('main');
-    await expect(main).not.toContainText(groupName);
-    await expect(main).not.toContainText('Flow Other Group');
     await expect(main).not.toContainText(note);
-    await expect(page.locator('.titles-table')).not.toContainText('sam');
 
-    // Description and count = distinct titles that are on at least one list.
+    // Description and count = distinct titles on the lists of sam's groups (user 3).
     const expected = queryTestDb(
-      'SELECT COUNT(DISTINCT title_id) AS n FROM group_titles'
+      'SELECT COUNT(DISTINCT title_id) AS n FROM group_titles WHERE group_id IN (SELECT group_id FROM group_members WHERE user_id = 3)'
     )[0].n;
     expect(names).toHaveLength(Number(expected));
-    await expect(main.locator('p').first()).toHaveText(`Every title added to a group on WatchParty (${expected} so far).`);
+    await expect(main.locator('p').first()).toHaveText(`Every title in your groups, queued or watched (${expected} so far).`);
   });
 });
 
@@ -259,7 +261,7 @@ test.describe('add_title.php by direct URL', () => {
     await expect(page).toHaveURL(/add_title_confirm\.php\?id=\d+/);
     await expect(page.locator('.summary')).toContainText(name);
     const rows = queryTestDb(
-      `SELECT t.tmdb_id, t.release_year, t.genre_id FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id
+      `SELECT t.tmdb_id, t.release_year, gt.genre_id FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id
         WHERE gt.group_id = ${groupId}`
     );
     expect(rows).toEqual([{ tmdb_id: 'NULL', release_year: '2019', genre_id: '5' }]);

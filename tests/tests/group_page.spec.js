@@ -13,10 +13,10 @@ async function setup(page, titles) {
   const groupId = await createGroup(page, `Layout ${Date.now()}`);
   const q = (v) => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
   execTestDb(titles.map(([name, t = {}, reason, status = 'queued'], i) => `
-    INSERT INTO titles (media_type, name, release_year, genre_id, poster_path)
-    VALUES (${q(t.type || 'movie')}, ${q(name)}, ${q(t.year)}, ${t.genre ? `(SELECT genre_id FROM genres WHERE name = ${q(t.genre)})` : 'NULL'}, ${q(t.poster)});
-    INSERT INTO group_titles (group_id, title_id, added_by, reason, status, watched_at, added_at)
-    VALUES (${groupId}, LAST_INSERT_ID(), 3, ${q(reason)}, '${status}', ${status === 'watched' ? "'2026-01-02 20:00:00'" : 'NULL'}, '2026-01-01 10:0${i}:00');`).join('\n'));
+    INSERT INTO titles (media_type, name, release_year, poster_path)
+    VALUES (${q(t.type || 'movie')}, ${q(name)}, ${q(t.year)}, ${q(t.poster)});
+    INSERT INTO group_titles (group_id, title_id, added_by, reason, genre_id, status, watched_at, added_at)
+    VALUES (${groupId}, LAST_INSERT_ID(), 3, ${q(reason)}, ${t.genre ? `(SELECT genre_id FROM genres WHERE name = ${q(t.genre)})` : 'NULL'}, '${status}', ${status === 'watched' ? "'2026-01-02 20:00:00'" : 'NULL'}, '2026-01-01 10:0${i}:00');`).join('\n'));
   return groupId;
 }
 

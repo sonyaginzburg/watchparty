@@ -29,6 +29,7 @@ comes from [TMDB](https://www.themoviedb.org/).
 - **Watched history.** Mark a title watched with the date you saw it.
 - **A home page for your group**, with its top picks. Visitors get an example queue they can try without an account.
 - **Contact form** that saves each message and emails it.
+- **Private groups.** You only ever see titles from groups you are in.
 - **Works on phones and with the keyboard.**
 - **Security basics:** hashed passwords, prepared statements for user input, escaped output, a CSRF
   token on every form that changes data or logs in, group membership checked on the server, and limits on password and join-code guessing.
@@ -173,8 +174,8 @@ npm run test:report   # open the report from the last run
   nothing reads them.
 - A group can have at most 20 members (`MAX_GROUP_MEMBERS` in `join_code.php`).
 - "Today" in the watched-date field is the day in New York (`watch_date.php`), whatever time zone PHP uses.
-- **All titles** (`titles_all.php`) lists every title added to any group, but its "Your groups" column
-  only ever shows groups you are in.
+- **My titles** (`titles_all.php`) lists the titles in your groups, queued or watched, and which of your
+  groups have each one. Titles that only other groups have never show, and neither does how many there are.
 - A title without a poster, or with one that doesn't load, gets a box with its name.
 
 ### TMDB search
@@ -185,8 +186,9 @@ npm run test:report   # open the report from the last run
   everything TMDB returned (up to 20). The limits are at the top of `tmdb.php`.
 - When you pick a title, only its TMDB id and type come from the browser. The server fetches the rest
   from TMDB again, for the form and again on save.
-- Each TMDB title is stored once and shared by every group that adds it. You can choose its genre; the
-  form suggests one, or the genre already saved.
+- TMDB's own details for a title are stored once. Everything members choose (genre, streaming services,
+  note) is saved per group, so adding a title never shows whether another group has it. The form suggests
+  the genre saved in one of your groups, or else one based on TMDB's.
 - Limits per session: 10 searches a minute, and 20 add-from-TMDB requests a minute.
 - If TMDB is down or has no match, you can always add the title by hand.
 
@@ -232,7 +234,7 @@ missing in phpMyAdmin (SQL tab or Import), in this order. **Don't run `schema.sq
 ALTER TABLE titles ADD COLUMN tmdb_synced_at DATETIME NULL DEFAULT NULL AFTER poster_path;
 ```
 
-The next three files are safe to run more than once.
+The next four files are safe to run more than once.
 
 **2. Join codes: `database/upgrade_ux_polish.sql`.** Creates the `join_attempts` table, which allows at
 most 10 wrong join codes per user in 10 minutes, and sets the demo groups' codes to the ones above.
@@ -244,6 +246,12 @@ a new one with **Get a new code** on the group page.
 
 **4. Demo posters: `database/upgrade_demo_posters.sql`.** Gives the three demo titles their TMDB ids and
 posters. It only fills in titles that have no TMDB id, and skips a title you already added from TMDB.
+
+**5. Private titles: `database/upgrade_private_titles.sql`.** Saves genres and streaming services per
+group (`group_titles.genre_id` and the `group_title_services` table), and copies the current ones to every
+group that has the title. It deletes nothing. **The group page, the home page, My titles and adding a title
+don't work until this has been run.** For titles that several groups already shared, nobody recorded which
+group picked which service, so each group gets all of them.
 
 ## Credits
 

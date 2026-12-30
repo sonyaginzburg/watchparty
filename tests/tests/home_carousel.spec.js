@@ -14,11 +14,11 @@ function seedQueue(groupId, items) {
   const statements = [];
   for (const it of items) {
     statements.push(
-      `INSERT INTO titles (media_type, name, release_year, poster_path, genre_id)
+      `INSERT INTO titles (media_type, name, release_year, poster_path)
        VALUES (${sql(it.mediaType || 'movie')}, ${sql(it.name)}, ${it.year || 'NULL'},
-               ${it.poster ? sql(it.poster) : 'NULL'}, ${it.genreId || 'NULL'});`,
-      `INSERT INTO group_titles (group_id, title_id, added_by, status, added_at, watched_at)
-       VALUES (${groupId}, LAST_INSERT_ID(), 3, ${sql(it.status || 'queued')}, ${sql(it.addedAt)},
+               ${it.poster ? sql(it.poster) : 'NULL'});`,
+      `INSERT INTO group_titles (group_id, title_id, added_by, genre_id, status, added_at, watched_at)
+       VALUES (${groupId}, LAST_INSERT_ID(), 3, ${it.genreId || 'NULL'}, ${sql(it.status || 'queued')}, ${sql(it.addedAt)},
                ${it.status === 'watched' ? 'NOW()' : 'NULL'});`,
       'SET @gt = LAST_INSERT_ID();'
     );

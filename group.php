@@ -52,14 +52,14 @@ $queueStmt = $pdo->prepare(
             ge.name AS genre_name,
             u.username AS added_by_name,
             (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')
-               FROM title_services ts
+               FROM group_title_services ts
                JOIN streaming_services s ON s.service_id = ts.service_id
-              WHERE ts.title_id = t.title_id) AS services,
+              WHERE ts.group_title_id = gt.group_title_id) AS services,
             " . QUEUE_SCORE_SQL . " AS score,
             " . QUEUE_COUNTS_SQL . "
        FROM group_titles gt
        JOIN titles t ON t.title_id = gt.title_id
-       LEFT JOIN genres ge ON ge.genre_id = t.genre_id
+       LEFT JOIN genres ge ON ge.genre_id = gt.genre_id
        JOIN users u ON u.user_id = gt.added_by
        LEFT JOIN votes v ON v.group_title_id = gt.group_title_id
       WHERE gt.group_id = ? AND gt.status = 'queued'
@@ -79,7 +79,7 @@ $watchedStmt = $pdo->prepare(
             " . QUEUE_COUNTS_SQL . "
        FROM group_titles gt
        JOIN titles t ON t.title_id = gt.title_id
-       LEFT JOIN genres ge ON ge.genre_id = t.genre_id
+       LEFT JOIN genres ge ON ge.genre_id = gt.genre_id
        JOIN users u ON u.user_id = gt.added_by
        LEFT JOIN votes v ON v.group_title_id = gt.group_title_id
       WHERE gt.group_id = ? AND gt.status = 'watched'

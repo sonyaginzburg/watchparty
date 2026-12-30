@@ -1,7 +1,7 @@
 // The main menu (menu.php + the slimmenu jQuery plugin).
 // Logged out: Home, Log in.
 // Logged in:  Home, Groups (my groups / All groups / Join or create a group),
-//             Titles (Find a title / All titles), Log out (name).
+//             Titles (Find a title / My titles), Log out (name).
 // "Add a title" is not in the menu: titles are added from search (or the group page).
 const { test, expect } = require('@playwright/test');
 const { login, uniqueUsername } = require('../helpers/users');
@@ -16,7 +16,7 @@ const LOGGED_IN = [
   ['Log out (jordan)', 'logout.php'],
 ];
 const TITLES_SUBMENU = [
-  ['Find a title', 'search.php'], ['All titles', 'titles_all.php'],
+  ['Find a title', 'search.php'], ['My titles', 'titles_all.php'],
 ];
 
 // The top-level items, as [text, href] pairs.
@@ -181,7 +181,7 @@ test.describe('slimmenu: phone width', () => {
     for (const [name] of TITLES_SUBMENU) {
       await expect(submenu.getByRole('link', { name, exact: true })).toBeVisible();
     }
-    await submenu.getByRole('link', { name: 'All titles', exact: true }).click();
+    await submenu.getByRole('link', { name: 'My titles', exact: true }).click();
     await expect(page).toHaveURL(/titles_all\.php$/);
   });
 });

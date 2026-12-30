@@ -75,7 +75,7 @@ test('a non-member is redirected and never sees the list; a visitor goes to logi
   await expect(page).toHaveURL(/login\.php$/);
 });
 
-test('All titles stays private: no member list or usernames', async ({ page }) => {
+test('My titles stays private: no member list or usernames', async ({ page }) => {
   await login(page, 'maya', 'watchparty123');
   await page.goto('/titles_all.php');
   await expect(page.locator('.group-members, .member-name')).toHaveCount(0);

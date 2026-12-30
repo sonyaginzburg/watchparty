@@ -492,7 +492,7 @@ p {
   gap: .75rem;
 }
 
-/* ---------- Data table (All titles page) ---------- */
+/* ---------- Data table (My titles page) ---------- */
 .table-scroll {
   overflow-x: auto;
   margin-top: 1.5rem;
@@ -2240,7 +2240,7 @@ main:has(.page .narrow) .flash-area {
   outline-color: var(--butter);
 }
 
-/* ---------- All titles: which of my groups have each title (titles_all.php) ---------- */
+/* ---------- My titles: which of my groups have each title (titles_all.php) ---------- */
 .title-groups {
   list-style: none;
   min-width: 9rem;

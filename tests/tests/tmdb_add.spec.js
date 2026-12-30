@@ -105,7 +105,7 @@ test.describe('saving a TMDB pick', () => {
     );
 
     const rows = queryTestDb(
-      `SELECT t.tmdb_id, t.media_type, t.name, t.release_year, t.poster_path, t.genre_id,
+      `SELECT t.tmdb_id, t.media_type, t.name, t.release_year, t.poster_path, gt.genre_id,
               t.tmdb_synced_at IS NOT NULL AS synced,
               TIMESTAMPDIFF(SECOND, t.tmdb_synced_at, NOW()) AS age
          FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id
@@ -129,7 +129,7 @@ test.describe('saving a TMDB pick', () => {
     await expect(page.locator('.summary')).toContainText('Not set');
 
     const rows = queryTestDb(
-      "SELECT genre_id, poster_path FROM titles WHERE media_type = 'movie' AND tmdb_id = 900003"
+      `SELECT gt.genre_id, t.poster_path FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id WHERE gt.group_id = ${groupId}`
     );
     expect(rows).toEqual([{ genre_id: 'NULL', poster_path: 'NULL' }]);
   });
@@ -145,7 +145,7 @@ test.describe('saving a TMDB pick', () => {
     await expect(page.locator('.summary')).toContainText('Comedy');
 
     const rows = queryTestDb(
-      `SELECT t.genre_id FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id WHERE gt.group_id = ${groupId}`
+      `SELECT gt.genre_id FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id WHERE gt.group_id = ${groupId}`
     );
     expect(rows).toEqual([{ genre_id: GENRE.Comedy }]);
   });
@@ -161,13 +161,13 @@ test.describe('saving a TMDB pick', () => {
     await expect(page.locator('.summary')).toContainText('Not set');
 
     const rows = queryTestDb(
-      `SELECT t.genre_id FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id WHERE gt.group_id = ${groupId}`
+      `SELECT gt.genre_id FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id WHERE gt.group_id = ${groupId}`
     );
     expect(rows).toEqual([{ genre_id: 'NULL' }]);
   });
 
-  test('a title already in the catalog preselects its saved genre, and saving untouched keeps it', async ({ page }) => {
-    // Member A (sam) saves the title as Comedy, overriding TMDB's Thriller suggestion.
+  test('a title in another of my groups preselects the genre saved there, and saving untouched keeps it', async ({ page }) => {
+    // sam saves the title as Comedy in one group, overriding TMDB's Thriller suggestion.
     await login(page, 'sam', 'popcorn42');
     const groupA = await createGroup(page, `TMDB Saved Genre A ${Date.now()}`);
     await page.goto(`/add_title.php?tmdb_id=900006&media_type=movie&group=${groupA}`);
@@ -176,8 +176,8 @@ test.describe('saving a TMDB pick', () => {
     await page.click('input[value="Add to the list"]');
     await expect(page).toHaveURL(/add_title_confirm\.php\?id=\d+/);
 
-    // Member B (jordan) opens the same title from another group: the saved genre is shown.
-    await login(page, 'jordan', 'movienight');
+    // sam opens the same title from another group: the saved genre is shown.
+    // (A group sam is not in never counts: see privacy.spec.js.)
     const groupB = await createGroup(page, `TMDB Saved Genre B ${Date.now()}`);
     await page.goto(`/add_title.php?tmdb_id=900006&media_type=movie&group=${groupB}`);
     await expect(page.locator('#genre_id')).toHaveValue(GENRE.Comedy);
@@ -188,14 +188,14 @@ test.describe('saving a TMDB pick', () => {
     await expect(page.locator('.summary')).toContainText('Comedy');
 
     const catalog = queryTestDb(
-      "SELECT title_id, genre_id FROM titles WHERE media_type = 'movie' AND tmdb_id = 900006"
+      "SELECT title_id FROM titles WHERE media_type = 'movie' AND tmdb_id = 900006"
     );
     expect(catalog).toHaveLength(1);
-    expect(catalog[0].genre_id).toBe(GENRE.Comedy);
     const entries = queryTestDb(
-      `SELECT title_id FROM group_titles WHERE group_id IN (${groupA}, ${groupB})`
+      `SELECT title_id, genre_id FROM group_titles WHERE group_id IN (${groupA}, ${groupB})`
     );
-    expect(entries).toEqual([{ title_id: catalog[0].title_id }, { title_id: catalog[0].title_id }]);
+    const entry = { title_id: catalog[0].title_id, genre_id: GENRE.Comedy };
+    expect(entries).toEqual([entry, entry]);
   });
 
   test('a title saved with no genre falls back to the TMDB suggestion', async ({ page }) => {
@@ -296,7 +296,7 @@ test.describe('saving a TMDB pick', () => {
     await expect(page.locator('.summary')).not.toContainText('Forged');
 
     const rows = queryTestDb(
-      `SELECT t.name, t.release_year, t.genre_id, t.poster_path, t.overview,
+      `SELECT t.name, t.release_year, gt.genre_id, t.poster_path, t.overview,
               TIMESTAMPDIFF(SECOND, t.tmdb_synced_at, NOW()) AS age
          FROM group_titles gt JOIN titles t ON t.title_id = gt.title_id
         WHERE gt.group_id = ${groupId}`

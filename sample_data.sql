@@ -34,16 +34,16 @@ INSERT INTO titles (title_id, tmdb_id, media_type, name, release_year, overview,
 (2, 545611, 'movie', 'Everything Everywhere All at Once', 2022, 'A laundromat owner is pulled into a chaotic multiverse adventure.', '/u68AjlvlutfEIcpmbYpKcdi09ut.jpg', '2026-12-29 19:46:48', 9),
 (3, 95396, 'show',  'Severance', 2022, 'Office workers have their work and home memories surgically separated.', '/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg', '2026-12-29 19:46:48', 10);
 
-INSERT INTO title_services (title_id, service_id) VALUES
-(1, 2), (1, 3), (2, 5), (3, 6);
-
 -- Entries on the groups' lists. Severance is on both lists, which shows
--- that one catalog title can be shared by several groups.
-INSERT INTO group_titles (group_title_id, group_id, title_id, added_by, reason, status, added_at) VALUES
-(1, 1, 1, 1, 'Everyone says it is incredible and none of us have seen it.', 'queued', '2026-11-01 19:00:00'),
-(2, 1, 2, 2, 'Perfect for a night when we want something wild.',            'queued', '2026-11-01 19:10:00'),
-(3, 1, 3, 3, 'Slow burn, but we can binge two episodes.',                   'queued', '2026-11-02 12:00:00'),
-(4, 2, 3, 2, 'Roommate night pick.',                                        'queued', '2026-11-05 17:00:00');
+-- that one catalog title can be shared by several groups. Genre and services are per group.
+INSERT INTO group_titles (group_title_id, group_id, title_id, added_by, reason, genre_id, status, added_at) VALUES
+(1, 1, 1, 1, 'Everyone says it is incredible and none of us have seen it.', 10, 'queued', '2026-11-01 19:00:00'),
+(2, 1, 2, 2, 'Perfect for a night when we want something wild.',            9,  'queued', '2026-11-01 19:10:00'),
+(3, 1, 3, 3, 'Slow burn, but we can binge two episodes.',                   10, 'queued', '2026-11-02 12:00:00'),
+(4, 2, 3, 2, 'Roommate night pick.',                                        10, 'queued', '2026-11-05 17:00:00');
+
+INSERT INTO group_title_services (group_title_id, service_id) VALUES
+(1, 2), (1, 3), (2, 5), (3, 6), (4, 6);
 
 -- Votes, so the group 1 queue has a meaningful order instead of all zeros.
 -- Parasite (group_title 1): maya +1, jordan +1, sam +1  -> score 3 (top of the queue).

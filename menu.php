@@ -40,7 +40,7 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
       <li><a href="titles_all.php"<?php echo navCurrent('titles_all.php', ['search.php', 'add_title.php', 'add_title_confirm.php']); ?>>Titles</a>
         <ul>
           <li><a href="search.php"<?php echo navCurrent('search.php'); ?>>Find a title</a></li>
-          <li><a href="titles_all.php"<?php echo navCurrent('titles_all.php'); ?>>All titles</a></li>
+          <li><a href="titles_all.php"<?php echo navCurrent('titles_all.php'); ?>>My titles</a></li>
         </ul>
       </li>
       <li><a href="logout.php">Log out (<?php echo htmlspecialchars($_SESSION['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>)</a></li>

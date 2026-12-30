@@ -56,7 +56,7 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
                     " . QUEUE_COUNTS_SQL . "
                FROM group_titles gt
                JOIN titles t ON t.title_id = gt.title_id
-               LEFT JOIN genres ge ON ge.genre_id = t.genre_id
+               LEFT JOIN genres ge ON ge.genre_id = gt.genre_id
                LEFT JOIN votes v ON v.group_title_id = gt.group_title_id
               WHERE gt.group_id = ? AND gt.status = 'queued'
               GROUP BY gt.group_title_id, gt.added_at, t.name, t.media_type,

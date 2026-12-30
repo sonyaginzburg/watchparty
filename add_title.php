@@ -94,16 +94,24 @@ if ($rawTmdbId !== '') {
 
     if ($details['status'] === 'ok') {
         $tmdbTitle = $details['title'];
-        // Preselect the genre dropdown. If this title is already in our catalog
-        // with a genre (e.g. another group added it), show that saved genre, so
-        // saving without touching the dropdown keeps it. Otherwise suggest one
-        // from the TMDB mapping (blank if nothing fit). On a POST, the member's
-        // posted choice replaces this further down.
-        $saved = $pdo->prepare('SELECT genre_id FROM titles WHERE media_type = ? AND tmdb_id = ?');
-        $saved->execute([$tmdbTitle['media_type'], $tmdbTitle['tmdb_id']]);
-        $savedGenreId = $saved->fetchColumn();   // false = not saved yet, null = saved with no genre
+        // Preselect the genre dropdown. If one of MY groups already has this title
+        // with a genre, show that one (the newest). Otherwise suggest one from the
+        // TMDB mapping (blank if nothing fit). A group I'm not in is never looked
+        // at: its genre would give away that it has the title. On a POST, the
+        // member's posted choice replaces this further down.
+        $saved = $pdo->prepare(
+            'SELECT gt.genre_id
+               FROM group_members gm
+               JOIN group_titles gt ON gt.group_id = gm.group_id
+               JOIN titles t ON t.title_id = gt.title_id
+              WHERE gm.user_id = ? AND t.media_type = ? AND t.tmdb_id = ? AND gt.genre_id IS NOT NULL
+              ORDER BY gt.added_at DESC, gt.group_title_id DESC
+              LIMIT 1'
+        );
+        $saved->execute([$currentUserId, $tmdbTitle['media_type'], $tmdbTitle['tmdb_id']]);
+        $savedGenreId = $saved->fetchColumn();   // false = none of my groups has it with a genre
 
-        if ($savedGenreId !== false && $savedGenreId !== null) {
+        if ($savedGenreId !== false) {
             $old['genre_id'] = (string) $savedGenreId;
         } else {
             $mappedGenreId   = tmdbGenreId($pdo, $tmdbTitle['genre_name']);
@@ -211,67 +219,76 @@ if ($isPost && $tmdbNotice !== null) {
     if (!$errors) {
         try {
             $pdo->beginTransaction();
+            $status = false;   // 'queued' or 'watched' if this group already has the title
 
             if ($tmdbTitle) {
                 // 1a. A TMDB title: one catalog row per (media_type, tmdb_id), the
-                //     uq_titles_tmdb unique key. If the row already exists (another
-                //     group added it), refresh it with what TMDB just told us (and
-                //     the genre just chosen) and reuse it. LAST_INSERT_ID(title_id) makes lastInsertId() return
-                //     the existing row's id in that case.
+                //     uq_titles_tmdb unique key. It holds only what TMDB tells everyone.
+                //     If the row already exists, refresh it and reuse it; the person sees
+                //     no difference, so it never says whether another group has the title.
+                //     LAST_INSERT_ID(title_id) makes lastInsertId() return the existing row's id.
                 $upsert = $pdo->prepare(
                     'INSERT INTO titles
-                            (tmdb_id, media_type, name, release_year, overview, poster_path, genre_id, tmdb_synced_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+                            (tmdb_id, media_type, name, release_year, overview, poster_path, tmdb_synced_at)
+                     VALUES (?, ?, ?, ?, ?, ?, NOW())
                      ON DUPLICATE KEY UPDATE
                             title_id       = LAST_INSERT_ID(title_id),
                             name           = VALUES(name),
                             release_year   = VALUES(release_year),
                             overview       = VALUES(overview),
                             poster_path    = VALUES(poster_path),
-                            genre_id       = VALUES(genre_id),
                             tmdb_synced_at = VALUES(tmdb_synced_at)'
                 );
                 $upsert->execute([
                     $tmdbTitle['tmdb_id'], $tmdbTitle['media_type'], $tmdbTitle['name'],
                     $tmdbTitle['release_year'], $tmdbTitle['overview'], $tmdbTitle['poster_path'],
-                    ($old['genre_id'] === '') ? null : (int) $old['genre_id'],   // the person's choice
                 ]);
                 $titleId = (int) $pdo->lastInsertId();
+
+                // Is it already on this group's list?
+                $check = $pdo->prepare('SELECT status FROM group_titles WHERE group_id = ? AND title_id = ?');
+                $check->execute([(int) $old['group_id'], $titleId]);
+                $status = $check->fetchColumn();
             } else {
-                // 1b. Find this title in the catalog (typed-in titles have no TMDB id), or add it.
+                // 1b. A typed-in title (no TMDB id). Is it already on this group's list?
                 //    Same name and type counts as the same title, unless BOTH entries have a year and the
                 //    years differ (that is how a remake, like Dune 1984 and Dune 2021, stays a separate title).
-                $find = $pdo->prepare(
-                    'SELECT title_id, release_year FROM titles
-                      WHERE tmdb_id IS NULL AND media_type = ? AND name = ?
-                        AND (release_year IS NULL OR ? IS NULL OR release_year = ?)
-                      ORDER BY (release_year IS NULL), title_id
+                $check = $pdo->prepare(
+                    'SELECT gt.status
+                       FROM group_titles gt
+                       JOIN titles t ON t.title_id = gt.title_id
+                      WHERE gt.group_id = ? AND t.tmdb_id IS NULL AND t.media_type = ? AND t.name = ?
+                        AND (t.release_year IS NULL OR ? IS NULL OR t.release_year = ?)
                       LIMIT 1'
                 );
-                $find->execute([$old['media_type'], $old['name'], $year, $year]);
-                $existing = $find->fetch();
+                $check->execute([(int) $old['group_id'], $old['media_type'], $old['name'], $year, $year]);
+                $status = $check->fetchColumn();
 
-                if ($existing) {
-                    $titleId = (int) $existing['title_id'];
-                    // The catalog entry had no year and this person knows it, so fill it in.
-                    if ($existing['release_year'] === null && $year !== null) {
-                        $pdo->prepare('UPDATE titles SET release_year = ? WHERE title_id = ?')
-                            ->execute([$year, $titleId]);
-                    }
-                } else {
-                    $insertTitle = $pdo->prepare(
-                        'INSERT INTO titles (media_type, name, release_year, genre_id) VALUES (?, ?, ?, ?)'
+                if ($status === false) {
+                    // Reuse an entry only from one of MY groups, and only if it is exactly what was
+                    // typed (BINARY: same capitals; <=> also matches "no year" with "no year"). So
+                    // nothing another group typed can show up here, and no entry is ever changed.
+                    $find = $pdo->prepare(
+                        'SELECT t.title_id
+                           FROM group_members gm
+                           JOIN group_titles gt ON gt.group_id = gm.group_id
+                           JOIN titles t ON t.title_id = gt.title_id
+                          WHERE gm.user_id = ? AND t.tmdb_id IS NULL AND t.media_type = ?
+                            AND BINARY t.name = ? AND t.release_year <=> ?
+                          ORDER BY t.title_id
+                          LIMIT 1'
                     );
-                    $insertTitle->execute([$old['media_type'], $old['name'], $year, (int) $old['genre_id']]);
-                    $titleId = (int) $pdo->lastInsertId();
+                    $find->execute([$currentUserId, $old['media_type'], $old['name'], $year]);
+                    $titleId = $find->fetchColumn();
+
+                    if ($titleId === false) {
+                        $pdo->prepare('INSERT INTO titles (media_type, name, release_year) VALUES (?, ?, ?)')
+                            ->execute([$old['media_type'], $old['name'], $year]);
+                        $titleId = $pdo->lastInsertId();
+                    }
+                    $titleId = (int) $titleId;
                 }
             }
-
-            // 2. Is it already on this group's list?
-            $check = $pdo->prepare('SELECT status FROM group_titles WHERE group_id = ? AND title_id = ?');
-            $check->execute([(int) $old['group_id'], $titleId]);
-
-            $status = $check->fetchColumn();
 
             if ($status !== false) {
                 $pdo->rollBack();
@@ -279,18 +296,22 @@ if ($isPost && $tmdbNotice !== null) {
                     ? 'This group has already watched that title. It\'s under Watched on the group page.'
                     : 'That title is already on this group\'s list.';
             } else {
-                // 3. Add it to the group's list.
+                // 2. Add it to the group's list. The genre and the services (below) belong to
+                //    this list entry, so each group sees only what its own members chose.
                 $reason = ($old['reason'] === '') ? null : $old['reason'];
                 $addToList = $pdo->prepare(
-                    'INSERT INTO group_titles (group_id, title_id, added_by, reason) VALUES (?, ?, ?, ?)'
+                    'INSERT INTO group_titles (group_id, title_id, added_by, reason, genre_id) VALUES (?, ?, ?, ?, ?)'
                 );
-                $addToList->execute([(int) $old['group_id'], $titleId, $currentUserId, $reason]);
+                $addToList->execute([
+                    (int) $old['group_id'], $titleId, $currentUserId, $reason,
+                    ($old['genre_id'] === '') ? null : (int) $old['genre_id'],
+                ]);
                 $groupTitleId = (int) $pdo->lastInsertId();
 
-                // 4. Link the title to the streaming services that were ticked.
-                $link = $pdo->prepare('INSERT IGNORE INTO title_services (title_id, service_id) VALUES (?, ?)');
+                // 3. Save the streaming services that were ticked.
+                $link = $pdo->prepare('INSERT IGNORE INTO group_title_services (group_title_id, service_id) VALUES (?, ?)');
                 foreach ($selectedServices as $serviceId) {
-                    $link->execute([$titleId, $serviceId]);
+                    $link->execute([$groupTitleId, $serviceId]);
                 }
 
                 $pdo->commit();
