@@ -9,7 +9,7 @@ Options -Indexes
 # NC = ignore upper/lower case, because Windows opens /TESTS/ as /tests/.
 RewriteEngine On
 RewriteRule "(^|/)\." - [F]
-RewriteRule "^(tests|database|PHPMailer|login_upgrade|adnantopal-slimmenu-c264256)(/|$)" - [F,NC]
+RewriteRule "^(tests|database|PHPMailer)(/|$)" - [F,NC]
 
 # Secrets, database files, notes, archives and backups, in any folder.
 <FilesMatch "(?i)(^config\.php$|~$|\.(sql|md|txt|json|lock|ya?ml|ini|env|log|zip|rar|7z|t?gz|tar|bak|old|orig|save|swp|dmp)$)">

@@ -167,8 +167,6 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 9. Contact Us with PHPMailer.
 10. Polish, test, fill out the checklist, zip.
 
-Tip: the course assignment form (`add_title.html` / `response.php`) becomes the first draft of step 5.
-
 ## 11. Open questions
 
 - Does the instructor require a named jQuery *plugin* for the menu, or is custom jQuery acceptable? (ADR-0011 assumes custom jQuery is acceptable and falls back to SmartMenus if not.)

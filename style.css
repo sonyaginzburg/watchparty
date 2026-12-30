@@ -103,22 +103,6 @@ p {
   white-space: nowrap;
 }
 
-.skip-link {
-  position: absolute;
-  left: .5rem;
-  top: -4rem;
-  z-index: 20;
-  background: var(--ink);
-  color: #fff;
-  padding: .6rem 1rem;
-  border-radius: 6px;
-}
-
-.skip-link:focus {
-  top: .5rem;
-  color: #fff;
-}
-
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-block;
@@ -181,7 +165,7 @@ p {
   text-decoration: none;
 }
 
-/* Menu: styled for the slimmenu plugin (see old_menu.css for the previous menu). */
+/* Menu: styled for the slimmenu plugin. */
 .site-nav ul.slimmenu {
   width: auto;
 }
@@ -316,32 +300,9 @@ p {
   padding: 3rem 0 4rem;
 }
 
-.hero-grid {
-  display: grid;
-  gap: 3rem;
-  align-items: center;
-}
-
-.hero-copy .lede {
-  font-size: 1.25rem;
-  color: var(--muted);
-  margin-bottom: 1.75rem;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .75rem;
-}
-
 @media (min-width: 52em) {
   .hero {
     padding: 5rem 0 6rem;
-  }
-
-  .hero-grid {
-    grid-template-columns: 1.1fr .9fr;
-    gap: 4rem;
   }
 }
 
@@ -354,152 +315,12 @@ p {
   gap: .9rem;
 }
 
-.stub {
-  --notch: var(--paper);
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
-  /* clips the perforation circles into half-circle notches */
-}
-
-.stub-body {
-  padding: 1rem 1.25rem;
-}
-
-.stub-title {
-  font: 800 1.2rem var(--font-display);
-  letter-spacing: -0.01em;
-  margin: 0;
-}
-
-.stub-meta {
-  margin: .15rem 0 0;
-  color: var(--muted);
-  font-size: .95rem;
-}
-
-/* tear-off end with the score */
-.stub-score {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 5.25rem;
-  padding: 1rem;
-  border-left: 2px dashed var(--line);
-}
-
-.stub-score strong {
-  font: 800 1.9rem/1 var(--font-display);
-}
-
-.stub-score span {
-  font-size: .85rem;
-  color: var(--muted);
-}
-
-/* perforation notches: circles centred on the stub edge, clipped by overflow */
-.stub-score::before,
-.stub-score::after {
-  content: "";
-  position: absolute;
-  left: -.6rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  border-radius: 50%;
-  background: var(--notch);
-  border: 1px solid var(--line);
-}
-
-.stub-score::before {
-  top: -.55rem;
-}
-
-.stub-score::after {
-  bottom: -.55rem;
-}
-
-/* the current top pick */
-.stub-top {
-  background: var(--curtain);
-  border-color: var(--curtain);
-  color: #fff;
-}
-
-.stub-top .stub-meta,
-.stub-top .stub-score span {
-  color: #FFE3E8;
-}
-
-.stub-top .stub-score {
-  border-left-color: rgba(255, 255, 255, .55);
-}
-
-.stub-top .stub-score strong {
-  color: var(--butter);
-}
-
-.stub-top .stub-score::before,
-.stub-top .stub-score::after {
-  border-color: var(--curtain);
-}
-
-.queue-note {
-  margin: 1rem 0 0;
-  color: var(--muted);
-  font-size: .95rem;
-}
-
 /* ---------- How it works ---------- */
 .how {
   background: var(--surface);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   padding: 4rem 0;
-}
-
-.how-steps {
-  list-style: none;
-  margin: 2rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 2rem;
-  counter-reset: step;
-}
-
-.how-steps li {
-  counter-increment: step;
-  padding-top: 1rem;
-  border-top: 3px solid var(--ink);
-}
-
-.how-steps li::before {
-  content: counter(step);
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  margin-bottom: .6rem;
-  background: var(--butter);
-  border-radius: 50%;
-  font: 800 1rem var(--font-display);
-}
-
-.how-steps p {
-  margin: 0;
-  color: var(--muted);
-}
-
-@media (min-width: 48em) {
-  .how-steps {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2.5rem;
-  }
 }
 
 /* ---------- Footer ---------- */
@@ -982,134 +803,6 @@ p {
   margin: 1.2rem 0 0;
 }
 
-/* ---------- Home-page carousel: top picks from the member's group (index.php) ---------- */
-/* When the real carousel shows, the example queue is hidden, so the hero text
-   gets the whole row instead of leaving an empty column. */
-.hero-grid.hero-grid-single {
-  grid-template-columns: 1fr;
-}
-
-.top-picks h2 {
-  margin: 0 0 1rem;
-}
-
-/* Every card has the SAME fixed height: ResponsiveSlides stacks the slides on
-   top of each other, so cards of different heights would jump around. */
-.pick-card {
-  display: flex;
-  height: 340px;
-  overflow: hidden;              /* nothing ever spills out of the card */
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.pick-card:hover .pick-title,
-.pick-card:focus .pick-title {
-  text-decoration: underline;
-}
-
-/* Poster on the left (about 2:3, like a real poster), text on the right. The
-   width is whole pixels (340 x 2/3 = 226) so no sub-pixel sliver spills over. */
-.slideshow .rslides img.pick-poster {
-  float: none;
-  width: 226px;
-  height: 100%;
-  object-fit: cover;
-  flex: none;
-}
-
-.pick-body {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: .5rem;
-  padding: 1.5rem 2rem;
-  flex: 1 1 0;                   /* take exactly the space left next to the poster */
-  min-width: 0;                  /* lets a long title shrink instead of widening the card */
-}
-
-/* No poster: a styled text card in the top-pick colors. */
-.pick-card-text {
-  background: var(--curtain);
-  color: #fff;
-}
-
-.pick-card-text .pick-body {
-  width: 100%;
-  align-items: center;
-  text-align: center;
-}
-
-.pick-rank {
-  align-self: flex-start;
-  background: var(--butter);
-  color: var(--ink);
-  font: 800 1rem/1 var(--font-display);
-  padding: .35rem .6rem;
-  border-radius: 999px;
-}
-
-.pick-card-text .pick-rank {
-  align-self: center;
-}
-
-/* Long titles wrap and stop after 3 lines with "...". break-word only splits a
-   word that is too long to fit on a line by itself; normal words wrap whole. */
-.pick-title {
-  font: 800 1.8rem/1.15 var(--font-display);
-  letter-spacing: -0.01em;
-  overflow-wrap: break-word;
-  min-width: 0;                  /* in a flex column, a long word would otherwise set */
-  max-width: 100%;               /* the minimum width and push past the card edge   */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
-
-.pick-meta {
-  color: var(--muted);
-  font-size: 1rem;
-}
-
-.pick-card-text .pick-meta,
-.pick-card-text .pick-score {
-  color: #FFE3E8;
-}
-
-.pick-score strong {
-  font: 800 1.6rem/1 var(--font-display);
-}
-
-.pick-card-text .pick-score strong {
-  color: var(--butter);
-}
-
-/* Phone width: a shorter card, smaller type, tighter padding. */
-@media (max-width: 560px) {
-  .pick-card {
-    height: 260px;
-  }
-  .slideshow .rslides img.pick-poster {
-    width: 120px;                /* narrower than 2:3 (cropped) so the title has room */
-  }
-  .pick-body {
-    padding: 1rem;
-    gap: .35rem;
-  }
-  .pick-title {
-    font-size: 1.25rem;
-  }
-  .pick-meta {
-    font-size: .9rem;
-  }
-  .pick-score strong {
-    font-size: 1.25rem;
-  }
-}
-
 /* ---------- Thumbs up / thumbs down vote buttons (group.php) ---------- */
 .vote-form {
   flex-wrap: nowrap;             /* keep the three buttons on one line; the table scrolls on phones */
@@ -1270,14 +963,6 @@ main:has(.page .narrow) .flash-area {
 /* .btn sets display:inline-block, which would override the hidden attribute. */
 .copy-code[hidden] {
   display: none;
-}
-
-/* ---------- Home page: next step when there are no top picks to show ---------- */
-.home-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem 1.2rem;
 }
 
 /* ---------- group.php: Leave group confirmation ---------- */
