@@ -4,9 +4,14 @@ config.php
 .env
 
 node_modules/
+test-results/
+playwright-report/
 *.log
 *.zip
 Thumbs.db
 .DS_Store
 backup*.sql
 *_backup.sql
+
+# The saved list of popular movies (popular_movies.php makes it again)
+popular_movies.cache*.json

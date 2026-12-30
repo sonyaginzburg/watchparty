@@ -2,69 +2,79 @@
 require 'auth.php';
 require 'db.php';
 
-// Every row in group_titles (the table the form saves to), with the details
-// from the related tables filled in. Newest first.
-$rows = $pdo->query(
-    "SELECT gt.group_title_id, gt.reason, gt.status, gt.added_at,
-            g.name AS group_name, t.name AS title_name, t.media_type, t.release_year,
-            ge.name AS genre_name, u.username AS added_by_name,
-            (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')
-               FROM title_services ts
-               JOIN streaming_services s ON s.service_id = ts.service_id
-              WHERE ts.title_id = t.title_id) AS services
-       FROM group_titles gt
-       JOIN watch_groups g ON g.group_id = gt.group_id
-       JOIN titles t       ON t.title_id = gt.title_id
-       LEFT JOIN genres ge ON ge.genre_id = t.genre_id
-       JOIN users u        ON u.user_id = gt.added_by
-      ORDER BY gt.added_at DESC"
-)->fetchAll();
+// "My titles": every title on a list (queued or watched) of a group I'm in, each
+// listed ONCE, A-Z. Every part of it starts from my own memberships, so a title,
+// genre or service that only another group has is never read. If my groups chose
+// different genres or services for a title, all of them are listed.
+$stmt = $pdo->prepare(
+    "SELECT t.title_id, t.name AS title_name, t.media_type, t.release_year,
+            GROUP_CONCAT(DISTINCT ge.name ORDER BY ge.name SEPARATOR ', ') AS genre_name,
+            GROUP_CONCAT(DISTINCT s.name ORDER BY s.name SEPARATOR ', ') AS services
+       FROM group_members gm
+       JOIN group_titles gt ON gt.group_id = gm.group_id
+       JOIN titles t ON t.title_id = gt.title_id
+       LEFT JOIN genres ge ON ge.genre_id = gt.genre_id
+       LEFT JOIN group_title_services ts ON ts.group_title_id = gt.group_title_id
+       LEFT JOIN streaming_services s ON s.service_id = ts.service_id
+      WHERE gm.user_id = ?
+      GROUP BY t.title_id, t.name, t.media_type, t.release_year
+      ORDER BY t.name, t.release_year, t.title_id"
+);
+$stmt->execute([$currentUserId]);
+$rows = $stmt->fetchAll();
+
+// Which of my groups have each title (the "Your groups" column).
+$myGroupsByTitle = [];
+$stmt = $pdo->prepare(
+    'SELECT gt.title_id, gt.status, g.group_id, g.name
+       FROM group_members gm
+       JOIN watch_groups g ON g.group_id = gm.group_id
+       JOIN group_titles gt ON gt.group_id = gm.group_id
+      WHERE gm.user_id = ?
+      ORDER BY g.name, g.group_id'
+);
+$stmt->execute([$currentUserId]);
+foreach ($stmt as $row) {
+    $myGroupsByTitle[$row['title_id']][] = $row;
+}
 
 include 'header.php';
 ?>
 <section class="page">
   <div class="wrap">
-    <h1>All titles</h1>
-    <p>Every title that has been added to a group's list (<?php echo count($rows); ?> so far).</p>
+    <h1>My titles</h1>
 
     <?php if (!$rows): ?>
-      <p>Nothing has been added yet. <a href="add_title.php">Add the first title.</a></p>
+      <p class="empty-state">No titles in your groups yet. <a href="search.php">Add a title</a></p>
     <?php else: ?>
+      <p>Every title in your groups, queued or watched (<?php echo count($rows); ?> so far).</p>
       <div class="table-scroll">
-        <table class="data-table">
+        <table class="data-table titles-table">
           <thead>
             <tr>
-              <th>#</th>
-              <th>Group</th>
               <th>Title</th>
+              <th>Your groups</th>
               <th>Type</th>
               <th>Year</th>
               <th>Genre</th>
               <th>Streaming on</th>
-              <th>Why watch it</th>
-              <th>Status</th>
-              <th>Added by</th>
-              <th>Added on</th>
             </tr>
           </thead>
           <tbody>
             <?php foreach ($rows as $row): ?>
               <tr>
-                <td><?php echo (int) $row['group_title_id']; ?></td>
-                <td><?php echo e($row['group_name']); ?></td>
                 <td><strong><?php echo e($row['title_name']); ?></strong></td>
+                <td>
+                  <ul class="title-groups" role="list">
+                    <?php foreach ($myGroupsByTitle[$row['title_id']] ?? [] as $group): ?>
+                      <li><a href="group.php?id=<?php echo (int) $group['group_id']; ?>"><?php echo e($group['name']); ?></a> <span><i>&middot;</i> <?php echo ($group['status'] === 'watched') ? 'Watched' : 'Queued'; ?></span></li>
+                    <?php endforeach; ?>
+                  </ul>
+                </td>
                 <td><?php echo ($row['media_type'] === 'show') ? 'TV show' : 'Movie'; ?></td>
                 <td><?php echo $row['release_year'] ? e($row['release_year']) : '-'; ?></td>
                 <td><?php echo $row['genre_name'] ? e($row['genre_name']) : '-'; ?></td>
                 <td><?php echo $row['services'] ? e($row['services']) : '-'; ?></td>
-                <td><?php echo $row['reason'] ? e($row['reason']) : '-'; ?></td>
-                <td>
-                  <span class="badge <?php echo ($row['status'] === 'watched') ? 'badge-watched' : ''; ?>">
-                    <?php echo e(ucfirst($row['status'])); ?>
-                  </span>
-                </td>
-                <td><?php echo e($row['added_by_name']); ?></td>
-                <td><?php echo e(date('M j, Y g:i A', strtotime($row['added_at']))); ?></td>
               </tr>
             <?php endforeach; ?>
           </tbody>

@@ -1,6 +1,7 @@
 <?php
 // Start the session before any HTML is sent (safe even if the page already started it).
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
+require_once 'flash.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,3 +26,4 @@ if (session_status() === PHP_SESSION_NONE) { session_start(); }
   </div>
 </header>
 <main>
+<?php showFlash(); /* a one-time notice from the previous action, if any */ ?>

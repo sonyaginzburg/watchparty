@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./config.php)",
+      "Edit(./config.php)",
+      "Read(./backup_before_final.sql)"
+    ]
+  }
+}

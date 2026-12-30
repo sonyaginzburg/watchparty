@@ -1,14 +1,14 @@
 /* WatchParty: the single stylesheet for the whole site (checklist item 4). */
 
 :root {
-  --paper:   #F3F5FB;
+  --paper: #F3F5FB;
   --surface: #FFFFFF;
-  --ink:     #181B34;
-  --muted:   #565B75;
-  --line:    #D9DCEA;
+  --ink: #181B34;
+  --muted: #565B75;
+  --line: #D9DCEA;
   --curtain: #B3203A;
   --curtain-dark: #8F1A2F;
-  --butter:  #FFC84A;
+  --butter: #FFC84A;
 
   --font-display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
   --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -18,9 +18,15 @@
   --wrap: 68rem;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+}
 
 body {
   margin: 0;
@@ -31,10 +37,20 @@ body {
   line-height: 1.6;
 }
 
-img, svg { max-width: 100%; display: block; }
+img,
+svg {
+  max-width: 100%;
+  display: block;
+}
 
-a { color: var(--curtain); text-underline-offset: .2em; }
-a:hover { color: var(--curtain-dark); }
+a {
+  color: var(--curtain);
+  text-underline-offset: .2em;
+}
+
+a:hover {
+  color: var(--curtain-dark);
+}
 
 :focus-visible {
   outline: 3px solid var(--ink);
@@ -42,29 +58,50 @@ a:hover { color: var(--curtain-dark); }
   border-radius: 4px;
 }
 
-h1, h2, h3 {
+h1,
+h2,
+h3 {
   font-family: var(--font-display);
   line-height: 1.08;
   letter-spacing: -0.02em;
   margin: 0 0 .5em;
 }
-h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); font-weight: 800; }
-h2 { font-size: clamp(1.6rem, 3.5vw, 2.25rem); font-weight: 800; }
-h3 { font-size: 1.25rem; font-weight: 600; }
-p  { margin: 0 0 1em; max-width: 60ch; }
 
-.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 var(--space); }
+h1 {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  font-weight: 800;
+}
+
+h2 {
+  font-size: clamp(1.6rem, 3.5vw, 2.25rem);
+  font-weight: 800;
+}
+
+h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 1em;
+  max-width: 60ch;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 var(--space);
+}
 
 .visually-hidden {
-  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
-
-.skip-link {
-  position: absolute; left: .5rem; top: -4rem; z-index: 20;
-  background: var(--ink); color: #fff; padding: .6rem 1rem; border-radius: 6px;
-}
-.skip-link:focus { top: .5rem; color: #fff; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -79,10 +116,29 @@ p  { margin: 0 0 1em; max-width: 60ch; }
   cursor: pointer;
   transition: background-color .15s, border-color .15s, color .15s;
 }
-.btn:hover { background: var(--curtain-dark); border-color: var(--curtain-dark); color: #fff; }
-.btn-ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
-.btn-ghost:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
-.btn-small { padding: .4rem 1rem; font-size: .95rem; }
+
+.btn:hover {
+  background: var(--curtain-dark);
+  border-color: var(--curtain-dark);
+  color: #fff;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.btn-ghost:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.btn-small {
+  padding: .4rem 1rem;
+  font-size: .95rem;
+}
 
 /* ---------- Header and menu ---------- */
 .site-header {
@@ -91,23 +147,46 @@ p  { margin: 0 0 1em; max-width: 60ch; }
   position: relative;
   z-index: 10;
 }
+
 .header-row {
-  display: flex; align-items: center; justify-content: space-between;
-  min-height: 4.25rem; flex-wrap: wrap; gap: .5rem 1rem;
-}
-.brand {
-  display: flex; align-items: center; gap: .6rem;
-  color: var(--ink); text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 4.25rem;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
 }
 
-/* Menu: styled for the slimmenu plugin (see old_menu.css for the previous menu). */
-.site-nav ul.slimmenu { width: auto; }
-.site-nav ul.slimmenu > li { background: none; border: 0; margin-left: .25rem; }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* Menu: styled for the slimmenu plugin. */
+.site-nav ul.slimmenu {
+  width: auto;
+}
+
+.site-nav ul.slimmenu>li {
+  background: none;
+  border: 0;
+  margin-left: .25rem;
+}
+
 .site-nav ul.slimmenu li a {
-  padding: .5rem .75rem; color: var(--ink); font-size: 1rem; font-weight: 600;
-  text-decoration: none; border-radius: 6px; background: none;
+  padding: .5rem .75rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 6px;
+  background: none;
   transition: background-color .15s, color .15s;
 }
+
 /* Mouse-over: both background and foreground change on every menu item. */
 .site-nav ul.slimmenu li a:hover {
   background: var(--ink);
@@ -115,128 +194,206 @@ p  { margin: 0 0 1em; max-width: 60ch; }
 }
 
 /* Drop-down lists (Explore, Titles). */
-.site-nav ul.slimmenu li > ul {
-  width: max-content; min-width: 100%;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
-  box-shadow: 0 8px 20px rgba(24, 27, 52, .12); padding: .25rem; margin-top: .25rem;
+.site-nav ul.slimmenu li>ul {
+  width: max-content;
+  min-width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(24, 27, 52, .12);
+  padding: .25rem;
+  margin-top: .25rem;
 }
-.site-nav ul.slimmenu li > ul > li { float: none; display: block; background: none; margin: 0; }
+
+.site-nav ul.slimmenu li>ul>li {
+  float: none;
+  display: block;
+  background: none;
+  margin: 0;
+}
 
 /* The small arrow on items that have a drop-down list. */
-.site-nav ul.slimmenu li.has-submenu > a { padding-right: 2rem; }
-.site-nav ul.slimmenu li .sub-toggle { width: 2rem; background: none; }
-.site-nav ul.slimmenu li .sub-toggle > i { font-size: .7rem; color: var(--muted); }
-.site-nav ul.slimmenu:not(.collapsed) .sub-toggle { pointer-events: none; }  /* desktop: the hover opens it */
-.site-nav ul.slimmenu:not(.collapsed) li.has-submenu:hover > .sub-toggle > i { color: var(--butter); }
+.site-nav ul.slimmenu li.has-submenu>a {
+  padding-right: 2rem;
+}
+
+.site-nav ul.slimmenu li .sub-toggle {
+  width: 2rem;
+  background: none;
+}
+
+.site-nav ul.slimmenu li .sub-toggle>i {
+  font-size: .7rem;
+  color: var(--muted);
+}
+
+.site-nav ul.slimmenu:not(.collapsed) .sub-toggle {
+  pointer-events: none;
+}
+
+/* desktop: the hover opens it */
+.site-nav ul.slimmenu:not(.collapsed) li.has-submenu:hover>.sub-toggle>i {
+  color: var(--butter);
+}
 
 /* Collapsed menu (narrow screens): the "Main Menu" bar and its button. */
-.site-nav { width: auto; }
-.site-nav .menu-collapser {
-  background: var(--ink); color: #fff; font-weight: 600; border-radius: 8px;
+.site-nav {
+  width: auto;
 }
-.site-nav .collapse-button { background: var(--curtain); border-radius: 6px; }
-.site-nav .collapse-button:hover, .site-nav .collapse-button:focus { background: var(--curtain-dark); }
-.site-nav ul.slimmenu.collapsed { margin-top: .25rem; }
-.site-nav ul.slimmenu.collapsed > li { margin-left: 0; }
-.site-nav ul.slimmenu.collapsed li a { border-bottom: 1px solid var(--line); border-radius: 0; padding: .75rem 1rem; }
-.site-nav ul.slimmenu.collapsed li.has-submenu > a { padding-right: 4rem; }
-.site-nav ul.slimmenu.collapsed li .sub-toggle { width: 3rem; background: var(--paper); }
-.site-nav ul.slimmenu.collapsed li > ul { box-shadow: none; border: 0; padding: 0; margin: 0; background: var(--paper); }
-@media (max-width: 800px) { .site-nav { width: 100%; } }
+
+.site-nav .menu-collapser {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.site-nav .collapse-button {
+  background: var(--curtain);
+  border-radius: 6px;
+}
+
+.site-nav .collapse-button:hover,
+.site-nav .collapse-button:focus {
+  background: var(--curtain-dark);
+}
+
+.site-nav ul.slimmenu.collapsed {
+  margin-top: .25rem;
+}
+
+.site-nav ul.slimmenu.collapsed>li {
+  margin-left: 0;
+}
+
+.site-nav ul.slimmenu.collapsed li a {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: .75rem 1rem;
+}
+
+.site-nav ul.slimmenu.collapsed li.has-submenu>a {
+  padding-right: 4rem;
+}
+
+.site-nav ul.slimmenu.collapsed li .sub-toggle {
+  width: 3rem;
+  background: var(--paper);
+}
+
+.site-nav ul.slimmenu.collapsed li>ul {
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: var(--paper);
+}
+
+@media (max-width: 800px) {
+  .site-nav {
+    width: 100%;
+  }
+}
 
 /* ---------- Hero ---------- */
-.hero { padding: 3rem 0 4rem; }
-.hero-grid { display: grid; gap: 3rem; align-items: center; }
-.hero-copy .lede { font-size: 1.25rem; color: var(--muted); margin-bottom: 1.75rem; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.hero {
+  padding: 3rem 0 4rem;
+}
 
 @media (min-width: 52em) {
-  .hero { padding: 5rem 0 6rem; }
-  .hero-grid { grid-template-columns: 1.1fr .9fr; gap: 4rem; }
+  .hero {
+    padding: 5rem 0 6rem;
+  }
 }
 
 /* ---------- Ticket-stub queue (reused on the group page) ---------- */
-.queue { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
-
-.stub {
-  --notch: var(--paper);
-  position: relative;
-  display: grid; grid-template-columns: 1fr auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;   /* clips the perforation circles into half-circle notches */
+.queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .9rem;
 }
-.stub-body { padding: 1rem 1.25rem; }
-.stub-title { font: 800 1.2rem var(--font-display); letter-spacing: -0.01em; margin: 0; }
-.stub-meta  { margin: .15rem 0 0; color: var(--muted); font-size: .95rem; }
-
-/* tear-off end with the score */
-.stub-score {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-width: 5.25rem; padding: 1rem;
-  border-left: 2px dashed var(--line);
-}
-.stub-score strong { font: 800 1.9rem/1 var(--font-display); }
-.stub-score span   { font-size: .85rem; color: var(--muted); }
-
-/* perforation notches: circles centred on the stub edge, clipped by overflow */
-.stub-score::before, .stub-score::after {
-  content: ""; position: absolute; left: -.6rem;
-  width: 1.1rem; height: 1.1rem; border-radius: 50%;
-  background: var(--notch); border: 1px solid var(--line);
-}
-.stub-score::before { top: -.55rem; }
-.stub-score::after  { bottom: -.55rem; }
-
-/* the current top pick */
-.stub-top { background: var(--curtain); border-color: var(--curtain); color: #fff; }
-.stub-top .stub-meta, .stub-top .stub-score span { color: #FFE3E8; }
-.stub-top .stub-score { border-left-color: rgba(255, 255, 255, .55); }
-.stub-top .stub-score strong { color: var(--butter); }
-.stub-top .stub-score::before, .stub-top .stub-score::after { border-color: var(--curtain); }
-
-.queue-note { margin: 1rem 0 0; color: var(--muted); font-size: .95rem; }
 
 /* ---------- How it works ---------- */
-.how { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4rem 0; }
-.how-steps { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: 2rem; counter-reset: step; }
-.how-steps li { counter-increment: step; padding-top: 1rem; border-top: 3px solid var(--ink); }
-.how-steps li::before {
-  content: counter(step);
-  display: inline-grid; place-items: center;
-  width: 2rem; height: 2rem; margin-bottom: .6rem;
-  background: var(--butter); border-radius: 50%;
-  font: 800 1rem var(--font-display);
-}
-.how-steps p { margin: 0; color: var(--muted); }
-
-@media (min-width: 48em) {
-  .how-steps { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
+.how {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 4rem 0;
 }
 
 /* ---------- Footer ---------- */
-.site-footer { padding: 2rem 0 3rem; color: var(--muted); font-size: .9rem; }
-.footer-row p { margin: 0 0 .5rem; max-width: 70ch; }
+.site-footer {
+  padding: 2rem 0 3rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.footer-row p {
+  margin: 0 0 .5rem;
+  max-width: 70ch;
+}
+
+.tmdb-attribution {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.tmdb-logo {
+  height: 14px;
+  width: auto;
+  display: inline-block;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  * {
+    transition: none !important;
+  }
 }
 
 
 /* ---------- Login pages ---------- */
-.page { padding: 3rem 0 5rem; }
-.narrow { max-width: 34rem; }
-.form { display: grid; gap: .4rem; margin-top: 1.5rem; }
-.form label { font-weight: 600; margin-top: .6rem; }
+.page {
+  padding: 3rem 0 5rem;
+}
+
+.narrow {
+  max-width: 34rem;
+}
+
+.form {
+  display: grid;
+  gap: .4rem;
+  margin-top: 1.5rem;
+}
+
+.form label {
+  font-weight: 600;
+  margin-top: .6rem;
+}
+
 .form input[type="text"],
 .form input[type="password"] {
-  font: inherit; padding: .7rem .9rem;
-  border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink);
+  font: inherit;
+  padding: .7rem .9rem;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
 }
-.form .btn { margin-top: 1.2rem; justify-self: start; }
-.error { color: var(--curtain-dark); font-weight: 600; }
+
+.form .btn {
+  margin-top: 1.2rem;
+  justify-self: start;
+}
+
+.error {
+  color: var(--curtain-dark);
+  font-weight: 600;
+}
 
 
 
@@ -244,67 +401,187 @@ p  { margin: 0 0 1em; max-width: 60ch; }
 .form input[type="number"],
 .form select,
 .form textarea {
-  font: inherit; padding: .7rem .9rem; max-width: 100%;
-  border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink);
+  font: inherit;
+  padding: .7rem .9rem;
+  max-width: 100%;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
 }
-.form textarea { resize: vertical; }
+
+.form textarea {
+  resize: vertical;
+}
 
 .choice-group {
-  border: 2px solid var(--line); border-radius: 8px;
-  padding: .5rem .9rem 1rem; margin: .8rem 0 0; background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  padding: .5rem .9rem 1rem;
+  margin: .8rem 0 0;
+  background: var(--surface);
 }
-.choice-group legend { font-weight: 600; padding: 0 .4rem; }
+
+.choice-group legend {
+  font-weight: 600;
+  padding: 0 .4rem;
+}
+
 .form .choice {
-  display: inline-flex; align-items: center; gap: .5rem;
-  margin: .5rem 1.4rem 0 0; font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin: .5rem 1.4rem 0 0;
+  font-weight: 400;
 }
-.choice input { width: 1.1rem; height: 1.1rem; accent-color: var(--curtain); }
+
+.choice input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--curtain);
+}
 
 .error-box {
-  background: #FCEBEE; border: 2px solid var(--curtain);
-  border-radius: var(--radius); padding: .9rem 1.2rem; margin: 1.5rem 0 0;
+  background: #FCEBEE;
+  border: 2px solid var(--curtain);
+  border-radius: var(--radius);
+  padding: .9rem 1.2rem;
+  margin: 1.5rem 0 0;
 }
-.error-box p { margin: 0 0 .4rem; }
-.error-box ul { margin: 0; padding-left: 1.2rem; color: var(--curtain-dark); font-weight: 600; }
+
+.error-box p {
+  margin: 0 0 .4rem;
+}
+
+.error-box ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--curtain-dark);
+  font-weight: 600;
+}
 
 /* ---------- Confirmation page ---------- */
-.lede { font-size: 1.15rem; color: var(--muted); }
-.summary {
-  display: grid; grid-template-columns: max-content 1fr; gap: .6rem 1.5rem;
-  margin: 1.5rem 0; padding: 1.4rem;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+.lede {
+  font-size: 1.15rem;
+  color: var(--muted);
 }
-.summary dt { font-weight: 700; }
-.summary dd { margin: 0; overflow-wrap: anywhere; }
-.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 
-/* ---------- Data table (All titles page) ---------- */
-.table-scroll { overflow-x: auto; margin-top: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
-.data-table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: .95rem; }
+.summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .6rem 1.5rem;
+  margin: 1.5rem 0;
+  padding: 1.4rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.summary dt {
+  font-weight: 700;
+}
+
+.summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+/* ---------- Data table (My titles page) ---------- */
+.table-scroll {
+  overflow-x: auto;
+  margin-top: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: .95rem;
+}
+
 .data-table th {
-  background: var(--ink); color: #fff; text-align: left;
-  padding: .7rem .9rem; white-space: nowrap; font-weight: 600;
+  background: var(--ink);
+  color: #fff;
+  text-align: left;
+  padding: .7rem .9rem;
+  white-space: nowrap;
+  font-weight: 600;
 }
-.data-table td { padding: .65rem .9rem; border-top: 1px solid var(--line); vertical-align: top; }
-.data-table tbody tr:nth-child(even) { background: var(--paper); }
-.data-table tbody tr:hover { background: #FFF3D1; }
+
+.data-table td {
+  padding: .65rem .9rem;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: var(--paper);
+}
+
+.data-table tbody tr:hover {
+  background: #FFF3D1;
+}
+
 .badge {
-  display: inline-block; padding: .1rem .7rem; border-radius: 999px;
-  background: var(--butter); font-size: .85rem; font-weight: 700;
+  display: inline-block;
+  padding: .1rem .7rem;
+  border-radius: 999px;
+  background: var(--butter);
+  font-size: .85rem;
+  font-weight: 700;
 }
-.badge-watched { background: var(--line); color: var(--muted); }
-.data-table td:last-child { white-space: nowrap; }
+
+.badge-watched {
+  background: var(--line);
+  color: var(--muted);
+}
+
+.data-table td:last-child {
+  white-space: nowrap;
+}
 
 
 /* ---------- Contact Us page  ---------- */
 .form input[type="email"] {
-  font: inherit; padding: .7rem .9rem; max-width: 100%;
-  border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink);
+  font: inherit;
+  padding: .7rem .9rem;
+  max-width: 100%;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
 }
-.notice { border-radius: var(--radius); padding: .9rem 1.2rem; margin: 1.5rem 0 0; border: 2px solid; }
-.notice p { margin: 0; }
-.notice-success { background: #E9F7EF; border-color: #2E7D4F; color: #1B4D2F; }
-.notice-warn { background: #FFF3D1; border-color: #B7791F; color: #5C3D0A; }
+
+.notice {
+  border-radius: var(--radius);
+  padding: .9rem 1.2rem;
+  margin: 1.5rem 0 0;
+  border: 2px solid;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice-success {
+  background: #E9F7EF;
+  border-color: #2E7D4F;
+  color: #1B4D2F;
+}
+
+.notice-warn {
+  background: #FFF3D1;
+  border-color: #B7791F;
+  color: #5C3D0A;
+}
 
 
 /* ---------- Home-page slideshow (responsiveslides) ---------- */
@@ -316,6 +593,7 @@ p  { margin: 0 0 1em; max-width: 60ch; }
   padding: 0;
   margin: 0;
 }
+
 .rslides li {
   -webkit-backface-visibility: hidden;
   position: absolute;
@@ -324,11 +602,13 @@ p  { margin: 0 0 1em; max-width: 60ch; }
   left: 0;
   top: 0;
 }
+
 .rslides li:first-child {
   position: relative;
   display: block;
   float: left;
 }
+
 .rslides img {
   display: block;
   height: auto;
@@ -338,14 +618,1699 @@ p  { margin: 0 0 1em; max-width: 60ch; }
 }
 
 /* Fit the slideshow into the page design. */
-.slideshow { padding: 0 0 4rem; }
-.slideshow .rslides { border-radius: var(--radius); border: 1px solid var(--line); }
+.slideshow {
+  padding: 0 0 4rem;
+}
+
+.slideshow .rslides {
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+}
 
 /* The dots under the slideshow (pager: true). */
-.rslides_tabs { list-style: none; display: flex; justify-content: center; gap: .6rem; margin: 1rem 0 0; padding: 0; }
-.rslides_tabs li { margin: 0; }
-.rslides_tabs a {
-  display: block; width: .8rem; height: .8rem; border-radius: 50%;
-  background: var(--line); text-indent: -9999px; overflow: hidden;
+.rslides_tabs {
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  gap: .6rem;
+  margin: 1rem 0 0;
+  padding: 0;
 }
-.rslides_tabs .rslides_here a { background: var(--curtain); }
+
+.rslides_tabs li {
+  margin: 0;
+}
+
+.rslides_tabs a {
+  display: block;
+  width: .8rem;
+  height: .8rem;
+  border-radius: 50%;
+  background: var(--line);
+  text-indent: -9999px;
+  overflow: hidden;
+}
+
+/* ---------- Group queue page (group.php) ---------- */
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  font-size: .9rem;
+}
+
+.vote-form {
+  display: flex;
+  gap: .4rem;
+}
+
+.vote-btn {
+  font: 600 .95rem var(--font-body);
+  padding: .35rem .7rem;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.vote-up.is-active {
+  background: #2E7D4F;
+  border-color: #2E7D4F;
+  color: #fff;
+}
+
+.vote-down.is-active {
+  background: var(--curtain);
+  border-color: var(--curtain);
+  color: #fff;
+}
+
+.vote-clear {
+  color: var(--muted);
+}
+
+.empty-state {
+  color: var(--muted);
+}
+
+.rslides_tabs .rslides_here a {
+  background: var(--curtain);
+}
+
+/* ---------- Search results (search.php) ---------- */
+.search-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.2rem;
+  margin-top: 1.5rem;
+}
+
+.search-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-poster {
+  width: 100%;
+  height: 300px;
+  object-fit: cover;
+  display: block;
+  background: var(--paper);
+}
+
+.search-poster-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: .9rem;
+  text-align: center;
+  padding: 1rem;
+}
+
+.search-card-body {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+
+.search-card-body h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.search-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.search-overview {
+  margin: 0;
+  font-size: .92rem;
+  color: var(--ink);
+}
+
+.search-card-body .btn {
+  margin-top: .4rem;
+  align-self: start;
+}
+
+/* ---------- Title picked from TMDB (add_title.php, add_title_confirm.php) ---------- */
+.tmdb-pick {
+  flex-direction: row;
+  margin-bottom: 1rem;
+}
+
+.tmdb-pick .search-poster {
+  width: 140px;
+  height: 210px;
+  flex: none;
+}
+
+.confirm-poster {
+  width: 140px;
+  height: auto;
+  display: block;
+  margin: 0 0 1rem;
+  border-radius: var(--radius);
+}
+
+@media (max-width: 480px) {
+  .tmdb-pick {
+    flex-direction: column;
+  }
+  .tmdb-pick .search-poster {
+    width: 100%;
+    height: 300px;
+  }
+}
+
+/* ---------- Show all / Show fewer results (search.php) ---------- */
+.search-more {
+  margin: 1.2rem 0 0;
+}
+
+/* ---------- Thumbs up / thumbs down vote buttons (group.php) ---------- */
+.vote-form {
+  flex-wrap: nowrap;             /* keep the three buttons on one line; the table scrolls on phones */
+  align-items: center;
+}
+
+.vote-btn.vote-up,
+.vote-btn.vote-down {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: none;
+}
+
+.vote-btn.vote-clear {
+  min-height: 40px;
+  flex: none;
+}
+
+.vote-icon {
+  display: block;
+  pointer-events: none;          /* clicks always land on the button itself */
+}
+
+/* My current vote: the existing green/red button, plus a solid (filled) thumb. */
+.vote-btn.is-active .vote-icon {
+  fill: currentColor;
+}
+
+.vote-btn:hover {
+  border-color: var(--ink);
+}
+
+/* Keep the site's focus ring visible on the small square buttons. */
+.vote-btn:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Phone widths: tap targets at least 44 x 44 px. */
+@media (max-width: 640px) {
+  .vote-btn.vote-up,
+  .vote-btn.vote-down {
+    width: 44px;
+    height: 44px;
+  }
+  .vote-btn.vote-clear {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Search is the main way to add a title (search.php, group.php) ---------- */
+/* "Adding to: <group> (change)" above the search box. */
+/* The sentence and the "(change)" toggle flow as one line of text. When the
+   toggle is opened, the picker form (a block) starts on its own line at the
+   left edge, lined up under "Adding to". */
+.adding-to {
+  margin: 1rem 0 0;
+}
+
+.adding-to p,
+.adding-to-change,
+.adding-to-change summary {
+  display: inline;
+  margin: 0 .5rem 0 0;
+}
+
+.adding-to-group {
+  font-weight: 700;
+}
+
+.adding-to-none {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.adding-to-change summary {
+  list-style: none;              /* no disclosure triangle: it reads as "(change)" */
+  cursor: pointer;
+  color: var(--curtain);
+  text-decoration: underline;
+  font-size: .95rem;
+}
+
+.adding-to-change summary::-webkit-details-marker {
+  display: none;
+}
+
+.adding-to-change summary::before {
+  content: "(";
+}
+
+.adding-to-change summary::after {
+  content: ")";
+}
+
+.adding-to-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .6rem;
+}
+
+.adding-to-form label {
+  font-weight: 600;
+}
+
+.adding-to-form select {
+  font: inherit;
+  padding: .35rem .5rem;
+  max-width: 100%;
+}
+
+/* "Can't find it? Add it manually.": deliberately quieter than the search
+   button and the result buttons - a plain, small, muted text line. */
+.manual-link {
+  margin: .9rem 0 0;
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.manual-link a {
+  color: var(--muted);
+}
+
+.manual-link a:hover {
+  color: var(--ink);
+}
+
+/* ---------- One-time notices after an action (flash.php, shown by header.php) ---------- */
+/* Sits above the page content; the page's own top padding gives the space below. */
+.flash-area {
+  padding-top: 1.5rem;
+}
+
+.flash-area .notice {
+  margin: 0;
+}
+
+.flash-area + .page {
+  padding-top: 1.5rem;
+}
+
+/* The notice text uses the full notice width, and on narrow pages (forms,
+   Your groups) the notice matches the narrow column below it. */
+.flash-area .notice p {
+  max-width: none;
+}
+
+main:has(.page .narrow) .flash-area {
+  max-width: 34rem;
+}
+
+/* .btn sets display:inline-block, which would override the hidden attribute. */
+.copy-code[hidden] {
+  display: none;
+}
+
+/* ---------- group.php: Leave group confirmation ---------- */
+/* Group names can be 50 characters with no spaces, so let them break. */
+.leave-confirm h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  overflow-wrap: anywhere;
+}
+
+.leave-confirm ul {
+  padding-left: 1.2rem;
+}
+
+.leave-confirm .notice,
+.leave-confirm .actions {
+  margin-top: 1.5rem;
+}
+
+/* ---------- Fonts (all pages) ---------- */
+/* The two families named in --font-display and --font-body. One file each covers
+   every weight we use; other alphabets fall back to the next font in the list. */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("fonts/bricolage-grotesque-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Figtree";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fonts/figtree-latin.woff2") format("woff2");
+}
+
+/* ---------- Menu and footer (all pages) ---------- */
+.site-nav ul.slimmenu:not(.collapsed) {
+  margin-right: -.75rem;         /* the last link's text lines up with the page edge */
+}
+
+.site-nav ul.slimmenu li a {
+  white-space: nowrap;
+}
+
+/* "Log out (name)": a very long username ends in "..." so the menu stays on one line. */
+.site-nav ul.slimmenu:not(.collapsed)>li:last-child>a {
+  max-width: 13rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The page you are on. */
+.site-nav ul.slimmenu li a[aria-current] {
+  text-decoration: underline;
+  text-decoration-color: var(--butter);
+  text-decoration-thickness: 3px;
+  text-underline-offset: .45em;
+}
+
+.site-footer {
+  text-align: center;
+}
+
+.footer-row p {
+  max-width: none;
+}
+
+.tmdb-attribution {
+  justify-content: center;
+  text-wrap: balance;            /* no single word left alone on the last line */
+}
+
+/* Lets a wide dropdown (a long group name) shrink on very narrow phones. */
+.form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.form .choice-group {
+  min-width: 0;
+}
+
+/* ---------- Logged-out home page (home_visitor.php) ---------- */
+.btn-gold {
+  background: var(--butter);
+  border-color: var(--butter);
+  color: var(--ink);
+}
+
+.btn-gold:hover,
+.btn-outline-light:hover {
+  background: #fff;
+  border-color: #fff;
+  color: var(--ink);
+}
+
+.btn-outline-light {
+  background: transparent;
+  border-color: #fff;
+}
+
+.btn-ink {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.btn-ink:hover {
+  background: #fff;
+  border-color: #fff;
+  color: var(--ink);
+}
+
+.v-hero {
+  background: var(--ink);
+  color: #fff;
+  padding: 3.5rem 0 4rem;
+  overflow: hidden;              /* the tilted ticket never causes sideways scrolling */
+}
+
+.v-hero :focus-visible {
+  outline-color: var(--butter);
+}
+
+.v-hero-grid {
+  display: grid;
+  gap: 3rem;
+  align-items: center;
+}
+
+.v-hero-grid > * {
+  min-width: 0;
+}
+
+.v-kicker {
+  color: var(--butter);
+  font-weight: 700;
+  margin-bottom: .75rem;
+}
+
+.v-hero h1 {
+  font-size: clamp(2.3rem, 6vw, 3.9rem);
+  letter-spacing: -.04em;
+}
+
+.v-lede {
+  color: #C9CCE0;
+  font-size: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.ticket {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: 29rem;
+  margin: 0 auto;
+  padding: 1.2rem;
+  background: var(--butter);
+  color: var(--ink);
+  border-radius: 18px;
+  transform: rotate(2deg);
+}
+
+.ticket-poster {
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.ticket-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  margin-left: 1.2rem;
+  padding-left: 1rem;
+  border-left: 3px dashed var(--ink);
+}
+
+.ticket p {
+  margin: 0;
+}
+
+.ticket-label,
+.demo-rank {
+  font-size: .85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ticket .ticket-title {
+  font: 800 clamp(1.3rem, 5vw, 1.75rem)/1.1 var(--font-display);
+  margin: .5rem 0 .6rem;
+}
+
+.ticket-meta {
+  font-size: .9rem;
+}
+
+.v-demo {
+  padding: 4rem 0 3rem;
+}
+
+.v-demo-try {
+  color: var(--muted);
+  font-size: 1.15rem;
+  max-width: none;
+}
+
+.demo-panel {
+  background: var(--ink);
+  border-radius: 20px;
+  padding: 1.75rem;
+}
+
+.demo-panel h3 {
+  color: #fff;
+  font-size: 1.45rem;
+  font-weight: 800;
+  margin-bottom: 1.25rem;
+}
+
+.demo-panel-note {
+  color: #C9CCE0;
+  font: 400 .95rem var(--font-body);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.demo-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2rem;
+}
+
+.demo-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: .95rem;
+  background: var(--surface);
+  border-radius: 14px;
+}
+
+.demo-card.is-top {
+  background: var(--butter);
+}
+
+.demo-card p {
+  margin: 0;
+}
+
+.demo-card .demo-rank {
+  margin-bottom: .6rem;
+}
+
+.demo-poster {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.demo-title {
+  font: 700 1.25rem/1.2 var(--font-display);
+  letter-spacing: -.01em;
+  margin: .8rem 0 .15rem;
+}
+
+.demo-meta {
+  font-size: .9rem;
+}
+
+.demo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: auto;
+  padding-top: .8rem;
+}
+
+.demo-votes {
+  display: flex;
+  gap: .5rem;
+}
+
+.demo-votes[hidden],
+.steps-controls[hidden] {
+  display: none;
+}
+
+.demo-votes .vote-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.demo-votes .vote-btn:not(.is-active) {
+  border-color: var(--ink);
+}
+
+.v-steps {
+  padding: 0 0 4rem;
+}
+
+.v-steps h2 {
+  font-size: clamp(1.45rem, 3vw, 1.75rem);
+}
+
+.steps-slides {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  min-height: 8.5rem;
+  padding: 1rem 1.6rem;
+}
+
+.step-number {
+  color: var(--curtain);
+  font: 800 2.9rem/1 var(--font-display);
+}
+
+.step h3 {
+  font: 700 1.35rem/1.2 var(--font-body);
+  letter-spacing: 0;
+  margin: 0 0 .3rem;
+}
+
+.step p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.steps-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+  margin-top: .4rem;
+}
+
+.steps-controls .rslides_tabs {
+  margin: 0;
+}
+
+/* A small dot in the middle of a 44px tap area. */
+.steps-controls .rslides_tabs a {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  background: none;
+}
+
+.steps-controls .rslides_tabs a::before {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  background: #8E93AD;
+}
+
+.steps-controls .rslides_tabs .rslides_here a::before {
+  background: var(--curtain);
+}
+
+.v-cta {
+  background: var(--butter);
+  padding: 3rem 0;
+}
+
+.v-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+}
+
+.v-cta h2 {
+  margin: 0;
+}
+
+@media (min-width: 52em) {
+  .v-hero {
+    padding: 4.5rem 0;
+  }
+
+  .v-hero-grid {
+    grid-template-columns: 1.15fr .85fr;
+  }
+}
+
+/* Phones: each movie is a row with a small poster, so the whole queue fits on
+   the screen and a visitor can see it reorder. */
+@media (max-width: 640px) {
+  .demo-panel {
+    padding: 1.1rem .8rem .8rem;
+  }
+
+  .demo-panel h3 {
+    font-size: 1.25rem;
+  }
+
+  .demo-queue {
+    grid-template-columns: 1fr;
+    gap: .7rem;
+  }
+
+  .demo-card {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: .9rem;
+    padding: .7rem;
+  }
+
+  .demo-poster {
+    grid-column: 1;
+    grid-row: 1 / 4;
+  }
+
+  .demo-card .demo-rank,
+  .demo-info,
+  .demo-foot {
+    grid-column: 2;
+  }
+
+  .demo-card .demo-rank {
+    grid-row: 1;
+    margin: 0;
+  }
+
+  .demo-title {
+    margin-top: .1rem;
+  }
+
+  .demo-foot {
+    padding-top: .3rem;
+  }
+}
+
+/* ---------- Logged-in home page (index.php) ---------- */
+/* Reuses the logged-out page's hero, ticket, panel and cards. .m-home marks the
+   differences: real titles of any length, up to 5 cards, and posters that may be missing. */
+.m-home h1,
+.m-home h2,
+.m-home .v-lede,
+.m-home .ticket-title,
+.m-home .demo-title,
+.no-poster {
+  overflow-wrap: anywhere;
+}
+
+.m-home .demo-panel h2 {
+  color: #fff;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  margin-bottom: 1.25rem;
+}
+
+.m-home .demo-card {
+  height: 100%;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.m-home .demo-card:hover .demo-title,
+.m-home .demo-card:focus-visible .demo-title {
+  text-decoration: underline;
+}
+
+.m-home .demo-panel :focus-visible {
+  outline-color: var(--butter);
+}
+
+.m-home .demo-info,
+.m-home .demo-meta {
+  display: block;
+}
+
+/* Long titles stop after 3 lines (the full title is on the group page). */
+.m-home .ticket-title,
+.m-home .demo-title,
+.no-poster>span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.m-home .demo-title {
+  font-size: 1.1rem;
+}
+
+.m-home .ticket-poster,
+.m-home .demo-poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  background: #2A2E52;
+}
+
+.no-poster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: .6rem;
+  color: #fff;
+  font: 700 1.05rem/1.25 var(--font-display);
+  text-align: center;
+}
+
+@media (min-width: 641px) {
+  .m-home .demo-queue {
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .m-home .demo-poster.no-poster {
+    align-self: start;
+    padding: .3rem;
+    font-size: .75rem;
+  }
+}
+
+/* ---------- Logged-out home page: real posters (home_visitor.php) ---------- */
+/* The poster covers a box with the title in it, which shows if the poster doesn't load. */
+.poster-box {
+  position: relative;
+  overflow: hidden;
+}
+
+.poster-box img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (min-width: 641px) {
+  .v-demo .demo-queue-three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* The vote buttons are on light cards, so they keep the dark focus outline. */
+.m-home .demo-votes .vote-btn:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* ---------- Logged-in home page: the Top picks box fits its cards (index.php) ---------- */
+/* --cards (set in index.php) is how many cards wide the box is, 5 at most. */
+.picks-note {
+  color: #C9CCE0;
+  margin: -.75rem 0 1rem;
+}
+
+/* The padding leaves room for the focus outline, which scrolling would cut off. */
+.picks-scroll {
+  overflow-x: auto;
+  margin: -8px;
+  padding: 8px;
+  scrollbar-color: #9BA0C4 #2A2E52;
+}
+
+/* The same room after the last card, which a scrolling row would leave out. */
+.picks-many li:last-child {
+  position: relative;
+}
+
+.picks-many li:last-child::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -8px;
+  width: 8px;
+  height: 1px;
+}
+
+.add-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  height: 100%;
+  min-height: 72px;
+  padding: .95rem;
+  border: 2px dashed #9BA0C4;
+  border-radius: 14px;
+  color: #fff;
+  font: 700 1.1rem/1.25 var(--font-display);
+  text-align: center;
+  text-decoration: none;
+}
+
+.add-card:hover {
+  border-color: var(--butter);
+  color: var(--butter);
+}
+
+.add-card-plus {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* One row of equal cards: a fifth of the full box each, but never under 10.5rem.
+   3.5rem is the box's own left and right padding, 1rem the gap between cards. */
+@media (min-width: 641px) {
+  .picks {
+    width: min(100%, calc(var(--cards) * max(10.5rem, (100% - 3.5rem - 4rem) / 5) + (var(--cards) - 1) * 1rem + 3.5rem));
+    margin: 0 auto;
+  }
+
+  .m-home .picks .demo-queue {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max(10.5rem, calc((100% - (var(--cards) - 1) * 1rem) / var(--cards)));
+  }
+
+  .add-card {
+    flex-direction: column;
+  }
+}
+
+/* Phones: up to 5 titles are stacked rows. More than 5 are upright cards to swipe. */
+@media (max-width: 640px) {
+  .picks-many .demo-queue {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 10.5rem;
+  }
+
+  .picks-many .demo-card {
+    display: flex;
+    padding: .8rem;
+  }
+
+  .picks-many .demo-card .demo-rank {
+    margin-bottom: .5rem;
+  }
+
+  .picks-many .demo-title {
+    margin-top: .7rem;
+  }
+
+  .m-home .picks-many .demo-poster.no-poster {
+    align-self: auto;
+    padding: .6rem;
+    font-size: 1.05rem;
+  }
+}
+
+/* ---------- group.php: the message stays in sight when the page keeps its scroll position ---------- */
+.flash-pinned {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding-top: .75rem;
+  pointer-events: none;            /* only the message itself blocks clicks, not the space beside it */
+}
+
+.flash-pinned .notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .4rem .5rem .4rem 1.2rem;
+  box-shadow: 0 6px 20px rgba(24, 27, 51, .25);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.flash-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: 400 1.75rem/1 var(--font-body);
+  cursor: pointer;
+}
+
+.flash-close::before {
+  content: "\00d7";
+}
+
+.flash-close:hover {
+  background: rgba(24, 27, 51, .1);
+}
+
+/* ---------- Vote counts beside the thumbs (group.php, index.php, home_visitor.php) ---------- */
+.vote-number {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The buttons now hold a thumb and a number, so they grow with it. */
+.vote-btn.vote-up,
+.vote-btn.vote-down,
+.demo-votes .vote-btn {
+  gap: .35rem;
+  width: auto;
+  min-width: 58px;
+  padding: 0 .5rem;
+}
+
+/* Read-only counts: the Watched list, the home page cards and the ticket. */
+.vote-counts {
+  display: inline-flex;
+  gap: .3rem;
+  white-space: nowrap;
+}
+
+.vote-count {
+  position: relative;            /* keeps the screen reader text inside the box that scrolls */
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .25rem .5rem;
+  border-radius: 8px;
+}
+
+.vote-number,
+.vote-btn .vote-icon,
+.vote-count .vote-icon {
+  flex: none;                    /* never squeezed in a narrow table column */
+}
+
+.vote-count.is-active .vote-icon {
+  fill: currentColor;
+}
+
+.demo-foot .vote-counts,
+.ticket-votes .vote-counts {
+  font-size: 1.15rem;
+}
+
+.ticket .ticket-votes {
+  margin-top: 1.4rem;
+}
+
+.demo-card,
+.data-table td {
+  position: relative;            /* same reason as .vote-count */
+}
+
+/* ---------- Logged-out home page: "Already have an account? Log in" ---------- */
+.v-login {
+  margin: .5rem 0 0;
+  color: #C9CCE0;
+}
+
+.v-login a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ---------- Group page: heading, invite card, queue cards, watched list (group.php) ---------- */
+.back-row {
+  margin: 0 0 1.5rem;
+}
+
+.group-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem 2.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.group-title {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+/* Names can be long without any spaces, so let them break. */
+.group-title h1,
+.group-members,
+.queue-info,
+.watched-list > li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-title h1 {
+  margin: 0 0 .6rem;
+  font-size: clamp(2.2rem, 6vw, 3.75rem);
+}
+
+.group-members {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+}
+
+.member-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.invite-card {
+  flex: 0 1 21rem;
+  padding: 1.25rem 1.5rem .75rem;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 14px;
+}
+
+.invite-card p {
+  margin: 0;
+}
+
+.invite-card :focus-visible {
+  outline-color: var(--butter);
+}
+
+.invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem 1rem;
+  margin: .25rem 0;
+}
+
+.invite-row code {
+  color: var(--butter);
+  font: 700 2.1rem/1.3 var(--font-display);
+  letter-spacing: .08em;
+}
+
+.copy-status {
+  font-weight: 600;
+  font-size: .95rem;
+}
+
+.invite-card .actions {
+  margin: .6rem 0 .5rem;
+}
+
+.new-code-link,
+.leave-group a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .95rem;
+}
+
+.new-code-link,
+.new-code-link:hover {
+  color: #fff;
+}
+
+.queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.queue-head h2 {
+  margin: 0;
+}
+
+.queue-list,
+.watched-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.queue-list {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Phones and small tablets: poster and details, then the votes, then the actions. */
+.queue-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  gap: .9rem 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+}
+
+.queue-card.is-top {
+  border-color: var(--butter);
+  box-shadow: 0 0 0 2px var(--butter);
+}
+
+.queue-card.is-top .rank-badge {
+  background: var(--butter);
+  color: var(--ink);
+}
+
+.queue-card > .rank-badge {
+  position: absolute;
+  z-index: 1;
+  top: .55rem;
+  left: .55rem;
+}
+
+.queue-poster {
+  align-self: start;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: .35rem;
+  background: #2A2E52;
+  border-radius: 8px;
+  font-size: .8rem;
+}
+
+.queue-info h3,
+.queue-info p {
+  max-width: none;
+  margin: 0 0 .2rem;
+}
+
+.queue-info h3 {
+  font-size: 1.3rem;
+}
+
+.queue-info .queue-extra,
+.watched-list p {
+  color: var(--muted);
+  font-size: .95rem;
+}
+
+.queue-info .pick-label {
+  display: inline-block;
+  margin-bottom: .4rem;
+  padding: .1rem .7rem;
+  background: var(--butter);
+  border-radius: 999px;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.queue-votes,
+.queue-actions {
+  grid-column: 1 / -1;
+}
+
+.queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 860px) {
+  .back-row .btn,
+  .invite-card .btn:not([hidden]),
+  .queue-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .3em;
+    min-height: 44px;
+  }
+
+  .queue-votes .vote-btn {
+    min-height: 44px;
+  }
+
+  .invite-card {
+    flex: 1 1 100%;
+  }
+}
+
+/* Computers: everything in one row, with the actions behind a line. */
+@media (min-width: 861px) {
+  .queue-card {
+    grid-template-columns: auto 5.75rem minmax(0, 1fr) auto 9.5rem;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .queue-card > .rank-badge {
+    position: static;
+  }
+
+  .queue-votes,
+  .queue-actions {
+    grid-column: auto;
+  }
+
+  .queue-actions {
+    flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
+    justify-content: center;
+    padding: 0 0 0 1.25rem;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    text-align: center;
+  }
+
+  .queue-actions .btn {
+    width: 100%;
+  }
+}
+
+.watched-head {
+  margin: 3rem 0 .5rem;
+  font-size: 1.35rem;
+}
+
+.watched-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2rem 1.5rem;
+  padding: .75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.watched-list p {
+  max-width: none;
+  margin: 0;
+}
+
+.leave-group {
+  margin: 2.5rem 0 0;
+}
+
+.leave-group a {
+  color: var(--muted);
+}
+
+/* ---------- Your groups: cards with fanned posters, then the two forms (groups.php) ---------- */
+.groups-title {
+  font-size: clamp(2.2rem, 6vw, 3.75rem);
+}
+
+.group-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.25rem;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.group-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.group-card:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.group-card:hover h2,
+.group-card:focus-visible h2 {
+  text-decoration: underline;
+}
+
+.group-card:focus-visible {
+  border-radius: 14px;
+}
+
+.group-posters {
+  position: relative;
+  flex: none;
+  height: 12.5rem;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.group-posters p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  color: #C9CCE0;
+}
+
+/* The fan: #1 in front, #2 behind it on the left, #3 behind it on the right. */
+.fan-poster {
+  position: absolute;
+  z-index: 3;
+  top: 1.4rem;
+  left: 50%;
+  width: 6.5rem;
+  height: 9.75rem;
+  padding: .4rem;
+  background: #2A2E52;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--ink), 0 6px 14px rgba(0, 0, 0, .45);
+  font-size: .85rem;
+  transform: translateX(-50%);
+}
+
+.fan-poster:nth-child(2) {
+  z-index: 2;
+  transform: translateX(-112%) rotate(-9deg) scale(.92);
+}
+
+.fan-poster:nth-child(3) {
+  z-index: 1;
+  transform: translateX(12%) rotate(9deg) scale(.92);
+}
+
+/* With only two, move both to the right so the pair is in the middle. */
+.fan-2 .fan-poster:nth-child(1) {
+  transform: translateX(-22%);
+}
+
+.fan-2 .fan-poster:nth-child(2) {
+  transform: translateX(-84%) rotate(-9deg) scale(.92);
+}
+
+.group-card-text {
+  padding: 1rem 1.15rem 1.15rem;
+}
+
+.group-card-text h2 {
+  margin: 0 0 .35rem;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+/* Up to 20 members: stop after two lines (screen readers still read them all). */
+.group-card-text p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted);
+  font-size: .95rem;
+  overflow-wrap: anywhere;
+}
+
+.group-card-text .badge {
+  display: inline-block;
+  margin-top: .6rem;
+}
+
+/* Two different-looking cards: Join is white, Create is navy. */
+.group-forms {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 3rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.join-card,
+.create-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.5rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.create-card {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.group-forms h2 {
+  margin: 0;
+}
+
+/* The button sits at the bottom, so both buttons line up although the boxes differ. */
+.group-forms .form {
+  flex: 1;
+  grid-template-rows: auto auto 1fr;
+  margin-top: .5rem;
+}
+
+.group-forms .form .btn {
+  align-self: end;
+}
+
+/* Only looks like capitals: groups.php turns the code into real ones. */
+.join-card #join_code {
+  border-color: var(--muted);
+  font: 700 1.75rem/1.3 var(--font-display);
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+
+.join-card .btn-ink:hover {
+  border-color: var(--ink);       /* .btn-ink turns white, which needs an edge on a white card */
+}
+
+.create-card :focus-visible {
+  outline-color: var(--butter);
+}
+
+@media (min-width: 641px) {
+  .group-forms {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---------- Groups drop-down and keyboard use of the menu (menu.php, footer.php) ---------- */
+.site-nav ul.slimmenu li>ul.menu-groups a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-nav ul.slimmenu:not(.collapsed) li>ul.menu-groups {
+  width: 17rem;
+  max-height: min(26rem, 70vh);   /* with many groups, the list scrolls inside itself */
+  overflow-y: auto;
+}
+
+.site-nav ul.slimmenu li>ul>li.menu-break {
+  margin-top: .25rem;
+  padding-top: .25rem;
+  border-top: 2px solid var(--line);
+}
+
+.site-nav ul.slimmenu li .sub-toggle:focus-visible,
+.site-nav ul.slimmenu li>ul a:focus-visible {
+  outline-offset: -3px;           /* inside, so it isn't cut off and doesn't cover the link beside it */
+}
+
+.site-nav ul.slimmenu.collapsed li .sub-toggle {
+  height: 48px;
+}
+
+.site-nav .collapse-button:focus-visible {
+  outline-color: var(--butter);
+}
+
+/* ---------- My titles: which of my groups have each title (titles_all.php) ---------- */
+.title-groups {
+  list-style: none;
+  min-width: 9rem;
+  margin: 0;
+  padding: 0;
+}
+
+.title-groups a {
+  overflow-wrap: anywhere;       /* group names can be 50 characters without a space */
+}
+
+.title-groups span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Phones: Title and Your groups fit side by side; the rest is a sideways scroll away. */
+@media (max-width: 640px) {
+  .titles-table td:first-child {
+    min-width: 7.5rem;           /* room for a word like "Everywhere" */
+    max-width: 8.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .title-groups {
+    min-width: 0;
+    width: 8.5rem;
+  }
+
+  .title-groups i {
+    display: none;               /* the status is on its own line here, so no dot before it */
+  }
+
+  .title-groups a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* ---------- Group page: "When did you watch it?" (group.php) ---------- */
+.watch-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+
+.watch-form label {
+  width: 100%;
+}
+
+.watch-form input[type="date"] {
+  min-width: 0;
+  min-height: 44px;
+  padding: .3rem .5rem;
+  font: inherit;
+  font-size: 1rem;               /* smaller than 16px makes iPhones zoom in */
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--muted);
+  border-radius: 8px;
+}
+
+@media (min-width: 861px) {
+  .watch-form input[type="date"] {
+    width: 100%;
+  }
+
+  .queue-card:has(.watch-form) {
+    grid-template-columns: auto 5.75rem minmax(0, 1fr) auto 11.5rem;   /* room for the date */
+  }
+}

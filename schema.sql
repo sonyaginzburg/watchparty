@@ -7,7 +7,7 @@ CREATE DATABASE IF NOT EXISTS watchparty
 USE watchparty;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS votes, group_titles, title_services, titles,
+DROP TABLE IF EXISTS login_attempts, contact_messages, join_attempts, votes, group_title_services, group_titles, title_services, titles,
   streaming_services, genres, group_members, watch_groups, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -25,6 +25,7 @@ CREATE TABLE users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. watch_groups (user-entered). Named watch_groups because GROUPS is reserved in MySQL 8.
+--    owner_id is who created the group. The site no longer reads it: all members are equal.
 CREATE TABLE watch_groups (
   group_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name       VARCHAR(60)  NOT NULL,
@@ -37,7 +38,8 @@ CREATE TABLE watch_groups (
     REFERENCES users (user_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. group_members: links users and groups (many-to-many). `role` is the role WITHIN the group.
+-- 3. group_members: links users and groups (many-to-many). `role` is no longer used
+--    (all members are equal): new rows keep the default, and old 'owner' values mean nothing.
 CREATE TABLE group_members (
   group_id  INT UNSIGNED NOT NULL,
   user_id   INT UNSIGNED NOT NULL,
@@ -68,22 +70,27 @@ CREATE TABLE streaming_services (
 
 -- 6. titles: shared catalog of movies and shows (each real title stored once).
 --    tmdb_id is NULL for titles entered by hand (a unique key allows many NULLs).
+--    tmdb_synced_at is when the TMDB-sourced fields were last fetched from TMDB
+--    (NULL for typed-in titles). tmdb_refresh_stale.php re-fetches rows older than 5 months.
+--    genre_id is no longer used: each group's genre is in group_titles (see 8).
 CREATE TABLE titles (
-  title_id     INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  tmdb_id      INT UNSIGNED NULL,
-  media_type   ENUM('movie','show') NOT NULL,
-  name         VARCHAR(200) NOT NULL,
-  release_year SMALLINT UNSIGNED NULL,
-  overview     TEXT NULL,
-  poster_path  VARCHAR(255) NULL,
-  genre_id     INT UNSIGNED NULL,
+  title_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  tmdb_id        INT UNSIGNED NULL,
+  media_type     ENUM('movie','show') NOT NULL,
+  name           VARCHAR(200) NOT NULL,
+  release_year   SMALLINT UNSIGNED NULL,
+  overview       TEXT NULL,
+  poster_path    VARCHAR(255) NULL,
+  tmdb_synced_at DATETIME NULL DEFAULT NULL,
+  genre_id       INT UNSIGNED NULL,
   PRIMARY KEY (title_id),
   UNIQUE KEY uq_titles_tmdb (media_type, tmdb_id),
   CONSTRAINT fk_titles_genre FOREIGN KEY (genre_id)
     REFERENCES genres (genre_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 7. title_services: links titles and streaming services (many-to-many).
+-- 7. title_services: no longer used. It was shared by every group, so one group could see
+--    what another had picked. Each group's services are in group_title_services (see 13).
 CREATE TABLE title_services (
   title_id   INT UNSIGNED NOT NULL,
   service_id INT UNSIGNED NOT NULL,
@@ -94,13 +101,15 @@ CREATE TABLE title_services (
     REFERENCES streaming_services (service_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 8. group_titles (user-entered): one title on one group's list.
+-- 8. group_titles (user-entered): one title on one group's list. genre_id is the genre this
+--    group's member chose (NULL = no genre), so no group sees another's choice.
 CREATE TABLE group_titles (
   group_title_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   group_id       INT UNSIGNED NOT NULL,
   title_id       INT UNSIGNED NOT NULL,
   added_by       INT UNSIGNED NOT NULL,
   reason         VARCHAR(500) NULL,
+  genre_id       INT UNSIGNED NULL,
   status         ENUM('queued','watched') NOT NULL DEFAULT 'queued',
   added_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   watched_at     TIMESTAMP NULL DEFAULT NULL,
@@ -112,7 +121,9 @@ CREATE TABLE group_titles (
   CONSTRAINT fk_gt_title FOREIGN KEY (title_id)
     REFERENCES titles (title_id) ON DELETE RESTRICT,
   CONSTRAINT fk_gt_user FOREIGN KEY (added_by)
-    REFERENCES users (user_id) ON DELETE RESTRICT
+    REFERENCES users (user_id) ON DELETE RESTRICT,
+  CONSTRAINT fk_gt_genre FOREIGN KEY (genre_id)
+    REFERENCES genres (genre_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 9. votes (user-entered): one vote per member per list entry. value is +1 (up) or -1 (down).
@@ -129,4 +140,60 @@ CREATE TABLE votes (
     REFERENCES group_titles (group_title_id) ON DELETE CASCADE,
   CONSTRAINT fk_votes_user FOREIGN KEY (user_id)
     REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- 10. join_attempts: one row per FAILED join-code attempt (a code that matched no
+--     group), used to limit guessing: 10 failures per user in any 10 minutes.
+--     Kept in the database (not the session) so logging in again does not reset it.
+--     groups.php deletes a user's rows older than 10 minutes, so the table stays tiny.
+CREATE TABLE join_attempts (
+  attempt_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id      INT UNSIGNED NOT NULL,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (attempt_id),
+  KEY idx_join_attempts_user_time (user_id, attempted_at),
+  CONSTRAINT fk_join_attempts_user FOREIGN KEY (user_id)
+    REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. contact_messages (user-entered): every Contact Us message, saved by contact.php
+--     before it is emailed. user_id is NULL for visitors who are not logged in.
+--     email_sent becomes 1 once the email has gone out.
+CREATE TABLE contact_messages (
+  message_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NULL DEFAULT NULL,
+  name       VARCHAR(80)  NOT NULL,
+  email      VARCHAR(255) NOT NULL,
+  subject    VARCHAR(150) NOT NULL,
+  message    TEXT NOT NULL,
+  email_sent TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (message_id),
+  CONSTRAINT fk_contact_user FOREIGN KEY (user_id)
+    REFERENCES users (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. login_attempts: one row per FAILED login, used to limit password guessing
+--     (login_response.php): 10 per username + IP address, and 50 per IP address, in
+--     any 10 minutes. No foreign key: the username typed may not exist.
+--     Rows older than 10 minutes are deleted at the next failed login.
+CREATE TABLE login_attempts (
+  attempt_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username     VARCHAR(30) NOT NULL,
+  ip_address   VARCHAR(45) NOT NULL,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (attempt_id),
+  KEY idx_login_attempts_user_ip (username, ip_address, attempted_at),
+  KEY idx_login_attempts_ip (ip_address, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. group_title_services: links one entry on a group's list and streaming services
+--     (many-to-many). Per group, so no group sees which services another picked.
+CREATE TABLE group_title_services (
+  group_title_id INT UNSIGNED NOT NULL,
+  service_id     INT UNSIGNED NOT NULL,
+  PRIMARY KEY (group_title_id, service_id),
+  CONSTRAINT fk_gts_group_title FOREIGN KEY (group_title_id)
+    REFERENCES group_titles (group_title_id) ON DELETE CASCADE,
+  CONSTRAINT fk_gts_service FOREIGN KEY (service_id)
+    REFERENCES streaming_services (service_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
