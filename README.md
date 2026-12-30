@@ -1,11 +1,15 @@
-## Home page carousel
+## Home page
 
 Logged in, the home-page slideshow shows the top 5 queued titles of your group, ranked like the
 group page (score, then earliest added; the shared SQL is in `queue_rank.php`). The group is the
 one in your `last_group` cookie if you are a member of it, otherwise the group you joined most
-recently. Titles with a TMDB poster get a poster card; others get a text card. Logged out, in no
-group, or with an empty queue, you see the original static slides and the example queue instead.
-For visitors the home page never touches the database.
+recently. Titles with a TMDB poster get a poster card; others get a text card. In no group, or
+with an empty queue, you see the original static slides and the example queue instead.
+
+Logged out, you see `home_visitor.php`: an example queue with votes you can try (jQuery only,
+nothing is saved) and a three-step slideshow with a Pause button. It never touches the database.
+
+The site's two fonts are in `fonts/`, with their licenses.
 
 ## TMDB
 

@@ -164,9 +164,9 @@ test.describe('top picks for a member', () => {
 });
 
 test.describe('fallback to the static slides', () => {
-  test('logged out', async ({ page }) => {
+  test('logged out: none of the members carousel, its slides or its example queue (see home_visitor.spec.js)', async ({ page }) => {
     await page.goto('/index.php');
-    await expectStaticSlides(page);
+    await expect(page.locator('.pick-card, #top-picks-heading, #queue, .slideshow, img[src^="images/slide"]')).toHaveCount(0);
   });
 
   test('logged in but in no group', async ({ page }) => {

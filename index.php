@@ -5,8 +5,8 @@ if (session_status() === PHP_SESSION_NONE) { session_start(); }
 // include auth.php, which redirects visitors to the login page.)
 function e($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 
-// The public home page must not touch the database at all for visitors: the
-// database is only opened inside the logged-in branch below.
+// Visitors get their own page (home_visitor.php) and never touch the database:
+// it is only opened inside the logged-in branch below.
 $continueGroup = null;  // "Back to <group>": only from a valid last_group cookie
 $carouselGroup = null;  // the group whose top picks fill the slideshow
 $topPicks      = [];    // up to 5 queued titles; empty = show the static slides
@@ -66,6 +66,9 @@ if (!empty($_SESSION['LoggedIn']) && !empty($_SESSION['user_id'])) {
         $stmt->execute([(int) $carouselGroup['group_id']]);
         $topPicks = $stmt->fetchAll();
     }
+} else {
+    require 'home_visitor.php';
+    exit;
 }
 $showPicks = (bool) $topPicks;
 
@@ -102,12 +105,7 @@ include 'header.php';
       <?php endif; ?>
 
       <?php /* A clear next step for the cases that only get the static slides. */ ?>
-      <?php if (empty($_SESSION['LoggedIn'])): ?>
-        <p class="home-next">
-          <a class="btn" href="register.php">Create an account</a>
-          <a href="login.php">Log in</a>
-        </p>
-      <?php elseif (!$carouselGroup): ?>
+      <?php if (!$carouselGroup): ?>
         <p class="home-next">You're not in a group yet. <a href="groups.php">Create or join one</a>.</p>
       <?php elseif (!$showPicks): ?>
         <p class="home-next">Nothing queued in <?php echo e($carouselGroup['name']); ?> yet.

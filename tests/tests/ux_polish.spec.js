@@ -262,12 +262,10 @@ test.describe('empty states', () => {
     await expect(page.locator('.home-next a')).toHaveAttribute('href', `search.php?group=${groupId}`);
   });
 
-  test('home page: visitors get "Create an account" and "Log in"; members with top picks get no extra line', async ({ page, context }) => {
+  test('home page: visitors and members with top picks get no "next step" line', async ({ page, context }) => {
     await page.goto('/logout.php');
     await page.goto('/index.php');
-    await expect(page.locator('.home-next a.btn')).toHaveText('Create an account');
-    await expect(page.locator('.home-next a.btn')).toHaveAttribute('href', 'register.php');
-    await expect(page.locator('.home-next a:not(.btn)')).toHaveAttribute('href', 'login.php');
+    await expect(page.locator('.home-next')).toHaveCount(0); // their buttons are tested in home_visitor.spec.js
 
     await login(page, 'maya', 'watchparty123');
     // Other tests make maya join new, empty groups, so pin the home page to

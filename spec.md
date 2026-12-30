@@ -30,7 +30,7 @@ Groups of friends often struggle to pick something to watch. WatchParty gives a 
 
 | Role | Can do |
 |---|---|
-| Visitor (not logged in) | See home page and carousel, read About info, register, log in, use Contact Us |
+| Visitor (not logged in) | See the visitor home page (example queue to try, three-step slideshow), register, log in, use Contact Us |
 | Member (logged in) | Everything below for groups they belong to: view list, add titles, vote, switch groups |
 | Group owner (a member) | Everything a member can do, plus mark titles watched, remove titles, regenerate join code |
 
@@ -48,7 +48,7 @@ There is no site-wide admin role. "Owner" is per group.
    d. A confirmation page shows the saved data (with the poster for TMDB titles).
 5. **Vote.** On the group's queue each member can vote +1 or -1 per title, change their vote, or clear it. The queue is sorted by score (sum of votes), ties broken by earliest added.
 6. **Watch.** The owner marks the top title as watched. It leaves the queue and appears in the group's Watched history.
-7. **Home carousel.** For a logged-in member, the home-page slideshow shows the top 5 queued titles of their group: the `last_group` cookie's group if it is valid and they are a member, otherwise the group they joined most recently. Visitors, members in no group, and an empty queue get the static slides.
+7. **Home carousel.** For a logged-in member, the home-page slideshow shows the top 5 queued titles of their group: the `last_group` cookie's group if it is valid and they are a member, otherwise the group they joined most recently. Members in no group and an empty queue get the static slides. Visitors get their own page with a three-step slideshow.
 8. **Leave a group.** Any member can leave from the group page, after a confirmation page. Their votes on queued titles are removed; their votes on watched titles and the titles they added stay. If the owner leaves, the longest-standing member (earliest `joined_at`, ties by `user_id`) becomes the owner. If the only member leaves, the group is deleted with its list, votes and memberships; catalog `titles` stay. All in one transaction. They can rejoin with the join code.
 9. **Contact Us.** Any visitor can send a message. It is emailed via PHPMailer and also saved to the database.
 
@@ -56,7 +56,7 @@ There is no site-wide admin role. "Owner" is per group.
 
 | File | Auth | Purpose |
 |---|---|---|
-| `index.php` | public | Home page: logo, what the site is, top-picks carousel (members) or static slides |
+| `index.php` | public | Home page. Members: top-picks carousel or static slides. Visitors: `home_visitor.php` (included by `index.php`): hero with a "tonight's pick" ticket, an example queue to try, the three-step slideshow, and sign-up buttons |
 | `queue_rank.php` | n/a | The queue's score and order (SQL fragments), shared by `group.php` and `index.php` |
 | `register.php` | public | Create account |
 | `login.php` / `logout.php` | public / member | Session login/logout |
@@ -74,6 +74,7 @@ There is no site-wide admin role. "Owner" is per group.
 | `includes/` | n/a | `header.php`, `footer.php`, `menu.php`, `db.php`, `auth.php`, `config.php` |
 | `css/style.css` | n/a | The single stylesheet |
 | `js/` | n/a | jQuery, carousel plugin, menu script |
+| `fonts/` | n/a | Bricolage Grotesque (headings) and Figtree (text), Latin letters only, with their open licenses |
 
 ## 6. Data model
 
@@ -121,10 +122,12 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 ## 8. Front-end
 
 - One stylesheet, `css/style.css`, with shared variables for colors and type.
-- Every page includes `header.php` (logo, menu), and `footer.php` (copyright, the Contact link, TMDB attribution). Contact lives in the footer, not the main menu.
+- Every page includes `header.php` (logo, menu), and `footer.php` (copyright, the Contact link, TMDB attribution). Contact lives in the footer, not the main menu. The menu underlines the current page in gold (`aria-current`, set in `menu.php`); the footer is centered.
 - **jQuery slideshow:** the ResponsiveSlides plugin on the home page.
   - **Members:** up to 5 cards for their group's top queued titles. The heading is "Top picks in \<group\>". The cards use the same ranking as `group.php`, from the shared `queue_rank.php`. Each card shows the rank, the score, and the poster (only if `poster_path` passes `tmdbIsPosterPathValid()`; it is hotlinked from `image.tmdb.org`, with the title as alt text) or else a text card with name, type, year and genre. Each card links to the group page. Cards have a fixed height (340px, 260px on phones), and long titles wrap and are clipped after 3 lines. With a single card the plugin is not started.
-  - **Fallback:** visitors, members in no group, and an empty queue see the four static image slides plus the example "ticket stub" queue in the hero. The example queue is hidden when the real carousel shows.
+  - **Visitors:** the "Three steps to tonight's pick" section, one step at a time every 2.5 seconds, with dots and a Pause/Play button. The plugin has no pause command, so it runs with `auto: false` and a small timer in `home_visitor.php` clicks the next dot. It pauses on hover and keyboard focus, and starts paused when the visitor prefers reduced motion. Without JavaScript all three steps show as a list.
+  - **Visitor voting demo:** three invented movies with thumbs up/down in jQuery only. Nothing is sent or saved; the cards re-sort (ties keep their original order) and the hero ticket shows the top one.
+  - **Fallback:** members in no group and an empty queue see the four static image slides plus the example "ticket stub" queue in the hero. The example queue is hidden when the real carousel shows.
   - **Privacy:** for visitors the page never opens the database.
   - **Cookie:** a tampered or non-member `last_group` cookie is ignored.
 - **jQuery menu:** a responsive dropdown/toggle navigation menu (see ADR-0011 for the plugin decision).
@@ -145,7 +148,7 @@ MySQL, InnoDB, utf8mb4. All relations enforced with foreign keys.
 | 8 | Cookie | `last_group` set in `group.php`, used on `groups.php` / `index.php` |
 | 9 | List of data from a table | `group.php` (ranked queue), with preloaded seed data |
 | 10 | Secure login | Login protects groups, queue, add and vote pages. Logins stored in `users` (hashed). |
-| 11 | jQuery slideshow | `index.php`, ResponsiveSlides (members see their group's top 5 from the database) |
+| 11 | jQuery slideshow | `index.php`, ResponsiveSlides (members see their group's top 5 from the database; visitors see the three steps) |
 | 12 | jQuery menu | `includes/menu.php` + `js/menu.js` |
 | 13 | Extras | TMDB integration, up/down voting, join codes, CSRF protection |
 
@@ -168,7 +171,6 @@ Tip: the course assignment form (`add_title.html` / `response.php`) becomes the 
 
 - Does the instructor require a named jQuery *plugin* for the menu, or is custom jQuery acceptable? (ADR-0011 assumes custom jQuery is acceptable and falls back to SmartMenus if not.)
 - Does the instructor allow third-party Composer/PHPMailer and an external API (TMDB)? Confirm before building.
-- What should a logged-out visitor see in the carousel? Current proposal: a static set of featured or sample posters, with no group data shown.
 - Should an owner be able to delete a group that still has other members? Currently a group is deleted only when its last member leaves.
 
 ## 12. Testing

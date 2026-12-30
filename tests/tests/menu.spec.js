@@ -3,7 +3,8 @@
 // Logged in:  Home, Groups, Titles (Find a title / All titles), Members, Log out (name).
 // "Add a title" is not in the menu: titles are added from search (or the group page).
 const { test, expect } = require('@playwright/test');
-const { login } = require('../helpers/users');
+const { login, uniqueUsername } = require('../helpers/users');
+const { execTestDb } = require('../helpers/db');
 
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 375, height: 740 };
@@ -92,6 +93,35 @@ test.describe('menu items', () => {
   });
 });
 
+test.describe('the current page is marked', () => {
+  // The top-level links that carry aria-current, which style.css underlines in gold.
+  const marked = (page) => page.locator('#navigation > li > a[aria-current]').allTextContents();
+
+  test('logged out: Home and Log in on their own pages, nothing on Register', async ({ page }) => {
+    for (const [path, expected] of [['/index.php', ['Home']], ['/login.php', ['Log in']], ['/register.php', []]]) {
+      await page.goto(path);
+      expect(await marked(page), path).toEqual(expected);
+    }
+  });
+
+  test('logged in: one link per page; group and search pages mark the link they belong under', async ({ page }) => {
+    await login(page, 'jordan', 'movienight');
+    for (const [path, expected] of [
+      ['/index.php', ['Home']], ['/groups.php', ['Groups']], ['/group.php?id=1', ['Groups']],
+      ['/titles_all.php', ['Titles']], ['/search.php', ['Titles']], ['/content.php', ['Members']],
+    ]) {
+      await page.goto(path);
+      expect(await marked(page), path).toEqual(expected);
+    }
+    await page.goto('/groups.php');
+    const line = await page.locator('#navigation a[aria-current="page"]').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.textDecorationLine, s.textDecorationColor];
+    });
+    expect(line).toEqual(['underline', 'rgb(255, 200, 74)']); // --butter
+  });
+});
+
 test.describe('slimmenu: desktop', () => {
   test('both menus show inline (no Main Menu button); Titles opens on hover', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
@@ -114,6 +144,22 @@ test.describe('slimmenu: desktop', () => {
     await submenu.getByRole('link', { name: 'Find a title', exact: true }).click();
     await expect(page).toHaveURL(/search\.php$/);
   });
+});
+
+test('the longest possible username keeps the desktop menu on one line', async ({ page }) => {
+  const username = uniqueUsername('W').padEnd(30, 'W');
+  execTestDb(`INSERT INTO users (username, email, password_hash)
+              SELECT '${username}', '${username}@example.com', password_hash FROM users WHERE username = 'sam';`);
+  await login(page, username, 'popcorn42');
+  for (const width of [1280, 801]) { // 801 is the narrowest width with the desktop menu
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/groups.php');
+    await page.evaluate(() => document.fonts.ready);
+    const tops = await page.locator('#navigation > li').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+    const logo = await page.locator('.brand').boundingBox();
+    expect(tops[0]).toBeLessThan(logo.y + logo.height); // beside the logo, not under it
+  }
 });
 
 test.describe('slimmenu: phone width', () => {

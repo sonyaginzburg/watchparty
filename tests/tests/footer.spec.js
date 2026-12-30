@@ -53,6 +53,26 @@ test.describe('TMDB attribution', () => {
   });
 });
 
+test.describe('site-wide look', () => {
+  test('the footer is centered, copyright and Contact first, then the attribution', async ({ page }) => {
+    await page.goto('/login.php');
+    await expect(page.locator('.site-footer')).toHaveCSS('text-align', 'center');
+    const lines = page.locator('.footer-row p');
+    await expect(lines).toHaveCount(2);
+    await expect(lines.nth(0)).toHaveText(`© ${new Date().getFullYear()} WatchParty · Contact`);
+    await expect(lines.nth(1)).toHaveClass('tmdb-attribution');
+  });
+
+  test('both fonts really load', async ({ page }) => {
+    await page.goto('/login.php');
+    const loaded = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')).sort();
+    });
+    expect(loaded).toEqual(['Bricolage Grotesque', 'Figtree']);
+  });
+});
+
 test.describe('slimmenu on a phone-width screen', () => {
   test('the menu button still opens and closes the menu, which has no Contact item', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 740 });
